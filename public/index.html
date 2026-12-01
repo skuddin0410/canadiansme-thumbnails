@@ -348,7 +348,7 @@ async function aiRender(i,btn){const c=concepts[i];if(!photo){status('Add the gu
   const card=btn.closest('.proof');card&&card.classList.add('busy');
   try{const r=await fetch('/api/render',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id,prompt:aiPrompt(c),photo:photoForAI()})});if(r.status!==202&&!r.ok)throw new Error('Could not start the render ('+r.status+')');
     status(`Option ${i+1}: the AI image is rendering — this takes about a minute.`);
-    for(let t=0;t<60;t++){await new Promise(z=>setTimeout(z,4000));const q=await (await fetch('/api/render-result?id='+id)).json();
+    await new Promise(z=>setTimeout(z,20000));for(let t=0;t<40;t++){await new Promise(z=>setTimeout(z,6000));const q=await (await fetch('/api/render-result?id='+id)).json();
       if(q.status==='done'){const img=new Image();await new Promise((ok,no)=>{img.onload=ok;img.onerror=no;img.src=q.image});c.ai=img;c.aiSrc=q.image;render();saveRun();status(`Option ${i+1}: AI scene by ${q.model}. Headline set in Sora on top, with your exact logo.`+(q.note?` (OpenAI skipped: ${q.note})`:''));return}
       if(q.status==='error')throw new Error(q.error)}
     throw new Error('The render took too long — try again.')}
