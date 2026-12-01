@@ -148,7 +148,7 @@ details[open] summary{margin-bottom:8px}
   <div class="hero">
     <div class="bar">
       <input id="yt" placeholder="Paste the unlisted YouTube link — https://youtu.be/…" autocomplete="off" aria-label="YouTube link">
-      <select id="count" class="cnt" aria-label="How many options"><option value="4" selected>4 options</option><option value="5">5 options</option><option value="6">6 options</option><option value="8">8 options</option></select>
+      <select id="count" class="cnt" aria-label="How many options"><option value="4">4 options</option><option value="5">5 options</option><option value="6">6 options</option><option value="8" selected>8 options</option></select>
       <button class="go" id="gen" type="button">Generate</button>
     </div>
     <ol class="steps" id="steps"><li data-s="video"><i>1</i>Read video</li><li data-s="guest"><i>2</i>Find guest</li><li data-s="photo"><i>3</i>Fillout headshot</li><li data-s="hooks"><i>4</i>Write hooks</li><li data-s="design"><i>5</i>Design</li></ol>
@@ -383,7 +383,7 @@ $('gen').onclick=async e=>{
   const n=+$('count').value;skeletons(n);runId=newId();concepts=(await makeConcepts(n)).slice(0,n).map((c,i)=>({layout:LAYOUTS[c.layout]?c.layout:ORDER[i],keyword:String(c.keyword||'').toUpperCase(),phrase:String(c.phrase||'').toUpperCase(),quote:String(c.quote||''),motif:MOTIFS.includes(c.motif)?c.motif:MOTIFS[i],accent:ACC[c.accent]?c.accent:'Technology',why:String(c.why||''),scene:String(c.scene||''),ai:null}));
   picked=-1;step('design');
   render();step('design',true);$('gen').disabled=false;saveRun();
-  if(window.__HOSTED&&photo){status('Designs ready — enhancing every option with AI (about a minute)…');autoEnhance()}else status('Done — saved to Recents. Pick one, or open ✦ AI edit to refine.');
+  status(window.__HOSTED?'Done — saved to Recents. Click ✦ Enhance on the ones you like (about a minute each), or ✦ AI edit to refine.':'Done — saved to Recents.');
 };
 
 // ---------- cards ----------
@@ -424,7 +424,7 @@ function render(){
   ${c.layout==='quote'?`<label>Quote<input data-k="quote" value="${esc(c.quote)}"></label>`:''}
   <details><summary>Visual &amp; colour</summary><div class="row"><label>Visual<select data-k="motif">${MOTIFS.map(m=>`<option${m===c.motif?' selected':''}>${m}</option>`).join('')}</select></label>
   <label>Topic colour<select data-k="accent">${Object.keys(ACC).map(a=>`<option${a===c.accent?' selected':''}>${a}</option>`).join('')}</select></label></div></details>
-  ${c.aiErr?`<p class="why" style="color:#B3261E">AI enhance failed: ${esc(c.aiErr.slice(0,160))}</p>`:''}<div class="acts">${window.__HOSTED?'<button class="btn pri" data-a="chat">✦ AI edit</button>':''}<button class="btn${i===picked?' pri':''}" data-a="pick">${i===picked?'✓ Picked':'Pick'}</button><button class="btn" data-a="dl">Download</button>${window.__HOSTED?'<button class="btn" data-a="yt">▶ Add to video</button>':''}</div></div></article>`).join('');
+  ${c.aiErr?`<p class="why" style="color:#B3261E">AI enhance failed: ${esc(c.aiErr.slice(0,160))}</p>`:''}<div class="acts">${window.__HOSTED?(c.ai?'':'<button class="btn pri" data-a="enh">✦ Enhance</button>')+'<button class="btn" data-a="chat">✦ AI edit</button>':''}<button class="btn${i===picked?' pri':''}" data-a="pick">${i===picked?'✓ Picked':'Pick'}</button><button class="btn" data-a="dl">Download</button>${window.__HOSTED?'<button class="btn" data-a="yt">▶ Add to video</button>':''}</div></div></article>`).join('');
   redraw();
 }
 function skeletons(n){$('reshead').textContent='Designing…';$('proofs').innerHTML=Array.from({length:n},()=>'<div class="skel"><div></div><p></p></div>').join('')}
@@ -434,6 +434,7 @@ $('proofs').addEventListener('click',async e=>{
   const cvx=e.target.closest('.proof canvas');if(cvx){const im=$('bigimg');im.src=cvx.toDataURL('image/png');$('big').classList.add('on');return}
   const b=e.target.closest('button');if(!b)return;const i=+b.closest('.proof').dataset.i;const c=concepts[i];
   if(b.dataset.a==='chat'){openChat(i);return}
+  if(b.dataset.a==='enh'){if(!photo){status('Add the guest photo first.');return}if(c.busy)return;status(`Enhancing option ${i+1} with AI — about a minute…`);aiRenderIdx(i).then(r=>status(r&&!r.error?`Option ${i+1} enhanced (${r.model}). Open ✦ AI edit to refine it.`:'Enhance failed: '+(r&&r.error||'unknown')));return}
   if(b.dataset.a==='yt'){addToVideo(i,b);return}
   if(b.dataset.a==='pick'){picked=i;hist.push(c.motif);hist=hist.slice(-30);store.set('tt_hist',hist);showHist();render();saveRun();status(`Option ${i+1} picked and saved to Recents.`)}
   if(b.dataset.a==='dl'&&!fontsOK){status('Brand fonts are not loaded — reload the page before downloading.');return}

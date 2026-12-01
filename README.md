@@ -1,6 +1,6 @@
 # CanadianSME Podcast Thumbnail Studio
 
-Team login (ID + password) → paste an unlisted YouTube link → the app reads the episode, finds the guest's headshot (Fillout, Google Drive or upload), Claude Opus 5.5 researches and writes the hooks, and every option (4 by default) is automatically enhanced with an AI scene (OpenAI, Gemini fallback) in the CanadianSME brand: exact Small Business Podcast logo, headline always drawn in Sora + IBM Plex Sans (the image model never writes text).
+Team login (ID + password) → paste an unlisted YouTube link → the app reads the episode, finds the guest's headshot (Fillout, Google Drive or upload), Claude Opus 5.5 researches and writes the hooks, and 8 brand designs are made, and any option can be enhanced with an AI scene in one click (OpenAI, Gemini fallback) in the CanadianSME brand: exact Small Business Podcast logo, headline always drawn in Sora + IBM Plex Sans (the image model never writes text).
 
 - **✦ AI edit** — chat with Claude about any option, attach reference images / PDFs / text; Claude changes the headline, layout or colour instantly, or directs a new AI render.
 - **▶ Add to video** — sets the chosen thumbnail on the YouTube video (connect the channel once via `/api/youtube-connect`).
