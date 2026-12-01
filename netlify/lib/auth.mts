@@ -2,7 +2,9 @@
 // A signed, HttpOnly cookie keeps people signed in for 30 days. Every /api function checks it.
 import { createHmac, createHash, timingSafeEqual } from "node:crypto"
 
-const users = () => Object.fromEntries((process.env.APP_USERS || "").split(",").map(p => p.trim()).filter(p => p.includes(":")).map(p => [p.slice(0, p.indexOf(":")).trim().toLowerCase(), p.slice(p.indexOf(":") + 1)]))
+// Forgiving parser: commas, semicolons or new lines between people; spaces and quotes around values are ignored
+const users = () => Object.fromEntries(String(process.env.APP_USERS || "").replace(/^\s*["']|["']\s*$/g, "").split(/[,;\n]+/).map(p => p.trim()).filter(p => p.includes(":")).map(p => [p.slice(0, p.indexOf(":")).trim().replace(/^["']|["']$/g, "").toLowerCase(), p.slice(p.indexOf(":") + 1).trim().replace(/^["']|["']$/g, "")]).filter(([u, pw]) => u && pw))
+export const userCount = () => Object.keys(users()).length
 const secret = () => process.env.APP_SECRET || createHash("sha256").update("csme-thumbs|" + (process.env.APP_USERS || "")).digest("hex")
 const sig = (v: string) => createHmac("sha256", secret()).update(v).digest("base64url")
 const same = (a: string, b: string) => { const x = Buffer.from(a), y = Buffer.from(b); return x.length === y.length && timingSafeEqual(x, y) }
@@ -10,7 +12,7 @@ const same = (a: string, b: string) => { const x = Buffer.from(a), y = Buffer.fr
 export const DAYS = 30
 export function checkPassword(id: string, pw: string): string | null {
   const u = users(), key = String(id || "").trim().toLowerCase()
-  return u[key] !== undefined && same(u[key], String(pw || "")) ? key : null
+  return u[key] !== undefined && same(u[key], String(pw || "").trim()) ? key : null
 }
 export function sessionCookie(id: string) {
   const exp = Date.now() + DAYS * 864e5, v = `${encodeURIComponent(id)}.${exp}`
