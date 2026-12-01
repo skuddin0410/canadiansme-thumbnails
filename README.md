@@ -1,6 +1,10 @@
 # CanadianSME Podcast Thumbnail Studio
 
-Paste an unlisted YouTube link → the app reads the episode, finds the guest's headshot (Fillout, Google Drive or upload), has Claude write the hooks and designs 5–8 YouTube thumbnails in the CanadianSME brand (exact Small Business Podcast logo, Sora + IBM Plex Sans). Optional AI scenes (OpenAI, Gemini fallback) are generated text-free; the headline is always drawn on top in Sora.
+Team login (ID + password) → paste an unlisted YouTube link → the app reads the episode, finds the guest's headshot (Fillout, Google Drive or upload), Claude Opus 5.5 researches and writes the hooks, and every option (4 by default) is automatically enhanced with an AI scene (OpenAI, Gemini fallback) in the CanadianSME brand: exact Small Business Podcast logo, headline always drawn in Sora + IBM Plex Sans (the image model never writes text).
+
+- **✦ AI edit** — chat with Claude about any option, attach reference images / PDFs / text; Claude changes the headline, layout or colour instantly, or directs a new AI render.
+- **▶ Add to video** — sets the chosen thumbnail on the YouTube video (connect the channel once via `/api/youtube-connect`).
+- **Recents** — every run is saved and can be reopened by the whole team.
 
 ## Structure
 - `public/index.html` — the whole front end (canvas designs, UI, Recents)
@@ -10,7 +14,12 @@ Paste an unlisted YouTube link → the app reads the episode, finds the guest's 
   - `claude.mts` — `/api/claude` hooks and photo crop
   - `render-start.mts` / `render-result.mts` — `/api/render` background AI scene (OpenAI → Gemini) stored in Netlify Blobs
   - `recents.mts` — `/api/recents` shared history (Netlify Blobs)
+  - `claude-bg.mts` — `/api/claude-bg` long Claude jobs in the background (hooks with web research, AI edit chat)
+  - `stash.mts` — `/api/stash` uploads large images/files before background jobs
+  - `login.mts` — `/api/login` team sign-in (IDs in `APP_USERS`); every API checks the session
+  - `youtube-connect.mts` / `youtube-callback.mts` / `set-thumbnail.mts` — connect the YouTube channel and set thumbnails
   - `health.mts` — `/api/health` checks every connection
+- `netlify/lib/` — shared code (Claude, login, uploads, YouTube auth)
 
 ## Deploy (Netlify)
 1. Import this repo in Netlify (no build command, publish dir `public`).

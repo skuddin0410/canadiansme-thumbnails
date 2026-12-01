@@ -5,11 +5,13 @@
 //   POST /api/recents {id, meta, preview, state}
 import { getStore } from "@netlify/blobs"
 import type { Config } from "@netlify/functions"
+import { userFrom, unauthorized } from "../lib/auth.mts"
 
 const MAX = 40
 const okId = (s: string | null) => !!s && /^[A-Za-z0-9-]{6,64}$/.test(s)
 
 export default async (req: Request) => {
+  if (!userFrom(req)) return unauthorized()
   const store = getStore({ name: "recents", consistency: "strong" })
   const sp = new URL(req.url).searchParams
   if (req.method === "GET") {

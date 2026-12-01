@@ -1,8 +1,10 @@
 // GET /api/render-result?id=...  -> { status: "pending" | "done" | "error", image?, error? }
 import type { Config } from "@netlify/functions"
 import { getStore } from "@netlify/blobs"
+import { userFrom, unauthorized } from "../lib/auth.mts"
 
 export default async (req: Request) => {
+  if (!userFrom(req)) return unauthorized()
   const id = new URL(req.url).searchParams.get("id") || ""
   if (!/^[a-z0-9-]{8,64}$/i.test(id)) return Response.json({ error: "bad id" }, { status: 400 })
   const store = getStore("renders")

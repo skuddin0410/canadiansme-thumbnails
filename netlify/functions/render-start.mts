@@ -3,15 +3,22 @@
 // Poll GET /api/render-result?id=... . Uses OPENAI_API_KEY (or Netlify AI Gateway credentials).
 import type { Config } from "@netlify/functions"
 import { getStore } from "@netlify/blobs"
+import { unstash } from "../lib/stash.mts"
+import { userFrom, unauthorized } from "../lib/auth.mts"
 
 export default async (req: Request) => {
+  if (!userFrom(req)) return
   const store = getStore("renders")
   let body: any = {}
   try { body = await req.json() } catch {}
   const id = String(body.id || "")
   if (!/^[a-z0-9-]{8,64}$/i.test(id)) return
   const prompt = String(body.prompt || "").slice(0, 30000)
+  body.photo = await unstash(body.photo)
+  if (Array.isArray(body.refs)) body.refs = await Promise.all(body.refs.slice(0, 4).map(unstash))
   const m = String(body.photo || "").match(/^data:(image\/(?:png|jpeg|webp));base64,(.+)$/)
+  // extra reference images the user attached in the AI edit chat (style / content references)
+  const refs = (Array.isArray(body.refs) ? body.refs : []).slice(0, 4).map((d: any) => String(d).match(/^data:(image\/(?:png|jpeg|webp));base64,(.+)$/)).filter(Boolean) as RegExpMatchArray[]
   const errors: string[] = []
   // 1) OpenAI GPT Image
   let lastOpenAI = ""
@@ -27,6 +34,7 @@ export default async (req: Request) => {
           const fd = new FormData()
           fd.append("model", mdl); fd.append("prompt", prompt); fd.append("size", "1536x1024"); fd.append("quality", quality)
           fd.append("image[]", new Blob([Buffer.from(m[2], "base64")], { type: m[1] }), "guest." + m[1].split("/")[1])
+          refs.forEach((x, k) => fd.append("image[]", new Blob([Buffer.from(x[2], "base64")], { type: x[1] }), `reference-${k + 1}.` + x[1].split("/")[1]))
           r = await fetch(base + "/images/edits", { method: "POST", headers: auth, body: fd })
         } else {
           r = await fetch(base + "/images/generations", { method: "POST", headers: { ...auth, "content-type": "application/json" }, body: JSON.stringify({ model: mdl, prompt, size: "1536x1024", quality }) })
@@ -48,6 +56,7 @@ export default async (req: Request) => {
       const models = [Netlify.env.get("GEMINI_IMAGE_MODEL"), "gemini-nano-banana-2.1", "gemini-3.1-flash-image", "gemini-3-pro-image", "gemini-3.1-flash-image-preview", "gemini-2.5-flash-image"].filter(Boolean) as string[]
       const parts: any[] = []
       if (m) parts.push({ inline_data: { mime_type: m[1], data: m[2] } })
+      refs.forEach(x => parts.push({ inline_data: { mime_type: x[1], data: x[2] } }))
       parts.push({ text: prompt + "\nOutput a single 16:9 landscape image." })
       let lastMsg = ""
       for (const mdl of models) {

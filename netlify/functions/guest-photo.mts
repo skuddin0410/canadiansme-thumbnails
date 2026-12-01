@@ -9,6 +9,7 @@
 //      GOOGLE_SA_EMAIL + GOOGLE_SA_KEY (optional, Drive), ANTHROPIC_API_KEY (or Netlify AI Gateway)
 import type { Config } from "@netlify/functions"
 import { createSign } from "node:crypto"
+import { userFrom, unauthorized } from "../lib/auth.mts"
 
 const IMG = /\.(png|jpe?g|webp|heic|heif|gif)(\?|$)/i
 const norm = (s: any) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9@. ]+/g, " ").replace(/\s+/g, " ").trim()
@@ -101,7 +102,7 @@ async function judge(ep: any, cands: Cand[]): Promise<{ pick: number | null; rea
   const prompt = `You match a podcast guest to the correct photo record. Episode:\nTitle: ${ep.title}\nGuest (from the description): ${ep.name}\nCompany: ${ep.company || "-"}\nDescription excerpt: ${String(ep.desc || "").slice(0, 1200)}\n\nCandidates:\n${list}\n\nPick the candidate that is clearly THIS guest (same person: first and last name must match, allowing a small typo the guest made when filling in the form, e.g. 'Ismali' for 'Ismail', when the company, email domain or website confirms it; company, email domain or website should agree when present). Fillout records are the guests' own podcast submissions; a Google Drive folder named after the guest is also a valid match. If none is clearly the same person, pick null. Prefer the most recent matching record. Return ONLY JSON {"pick": index or null, "reason": "one short sentence"}`
   try {
     const base = (process.env.ANTHROPIC_BASE_URL || "https://api.anthropic.com").replace(/\/$/, "")
-    const r = await fetch(base + "/v1/messages", { method: "POST", headers: { "content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" }, body: JSON.stringify({ model: Netlify.env.get("CLAUDE_MODEL") || "claude-sonnet-5-5", max_tokens: 300, messages: [{ role: "user", content: prompt }] }) })
+    const r = await fetch(base + "/v1/messages", { method: "POST", headers: { "content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" }, body: JSON.stringify({ model: Netlify.env.get("CLAUDE_MODEL") || "claude-opus-5-5", max_tokens: 300, messages: [{ role: "user", content: prompt }] }) })
     const j: any = await r.json(); const t = (j.content || []).map((c: any) => c.text || "").join("")
     const o = JSON.parse(t.slice(t.indexOf("{"), t.lastIndexOf("}") + 1))
     const pick = o.pick === null || o.pick === undefined ? null : Number(o.pick)
@@ -113,6 +114,7 @@ function lev(a: string, b: string) { const d = Array.from({ length: a.length + 1
 const tokenOf = (c: Cand) => Buffer.from(JSON.stringify({ s: c.source, u: c.url, f: c.fileId })).toString("base64url")
 
 export default async (req: Request) => {
+  if (!userFrom(req)) return unauthorized()
   const sp = new URL(req.url).searchParams
   const ftok = sp.get("fetch")
   if (ftok) { try { const o = JSON.parse(Buffer.from(ftok, "base64url").toString()); if (o.s === "fillout" && !/^https:\/\/[^/]*(amazonaws\.com|fillout\.com|zite\.com)\//.test(o.u || "")) throw 0; const p = await photoData({ source: o.s, url: o.u, fileId: o.f }); return Response.json(p, { status: p.dataUrl ? 200 : 502 }) } catch { return Response.json({ error: "bad request" }, { status: 400 }) } }

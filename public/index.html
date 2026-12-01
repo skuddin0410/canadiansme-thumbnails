@@ -25,7 +25,7 @@ h1,h2,h3,.disp{font-family:Sora,sans-serif}
 @media(max-width:640px){.hero .bar{grid-template-columns:minmax(0,1fr) auto}.hero .bar .cnt{display:none}}
 .hero input#yt{background:#fff;color:#14181D;border:0;border-radius:10px;font:500 17px "IBM Plex Sans",sans-serif;padding:14px 16px}
 .hero select{background:rgba(255,255,255,.1);color:#fff;border:1px solid rgba(255,255,255,.25);border-radius:10px;font:600 14px "IBM Plex Sans",sans-serif;padding:0 10px}
-.hero select option{color:#14181D}
+.hero select option{color:#14181D;background:#fff}
 .go{font:700 16px Sora,sans-serif;background:#fff;color:var(--navy);border:0;border-radius:10px;padding:0 22px;min-height:50px;cursor:pointer;white-space:nowrap}
 .go:hover{background:#EAF2FF}.go:disabled{opacity:.6;cursor:wait}
 .steps{display:flex;gap:8px;flex-wrap:wrap;list-style:none;margin:0;padding:0}
@@ -89,7 +89,7 @@ details[open] summary{margin-bottom:8px}
 .proof canvas{width:100%;aspect-ratio:16/9;display:block;background:#001A4D;cursor:zoom-in}
 .chip{position:absolute;left:10px;bottom:10px;font:700 11px Sora,sans-serif;letter-spacing:.04em;background:rgba(0,26,77,.78);color:#fff;border-radius:999px;padding:4px 10px;backdrop-filter:blur(4px)}
 .chip.ai{left:auto;right:10px;background:rgba(246,170,50,.95);color:#14181D}
-.proof.busy .cvwrap:after{content:"Rendering with AI…";position:absolute;inset:0;display:grid;place-items:center;font:700 16px Sora,sans-serif;color:#fff;background:rgba(0,26,77,.55);backdrop-filter:blur(2px)}
+.proof.busy .cvwrap:after{content:"Enhancing with AI…";position:absolute;inset:0;display:grid;place-items:center;font:700 16px Sora,sans-serif;color:#fff;background:rgba(0,26,77,.55);backdrop-filter:blur(2px)}
 .meta{padding:12px 14px 14px;display:grid;gap:10px}
 .meta .row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .meta label{font-size:11px}
@@ -106,14 +106,49 @@ details[open] summary{margin-bottom:8px}
 .skel p{height:70px;margin:0}
 @keyframes sh{to{background-position:-150% 0}}
 .big{position:fixed;inset:0;background:rgba(0,10,30,.88);display:none;place-items:center;z-index:50;cursor:zoom-out;padding:24px}.big.on{display:grid}.big img{max-width:min(1280px,96vw);max-height:90vh;border-radius:10px}
+/* AI edit chat */
+.chatdlg{border:0;padding:0;border-radius:16px;width:min(1180px,96vw);max-height:92vh;background:var(--card);color:var(--ink);box-shadow:0 30px 80px rgba(0,10,30,.5)}
+.chatdlg::backdrop{background:rgba(0,10,30,.7)}
+.chatwrap{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);min-height:min(640px,88vh)}
+@media(max-width:900px){.chatwrap{grid-template-columns:minmax(0,1fr)}}
+.chatprev{background:#000A22;padding:18px;display:grid;align-content:center;gap:10px;position:relative}
+.chatprev canvas{width:100%;aspect-ratio:16/9;border-radius:10px;display:block}
+.chatprev .busyover{position:absolute;inset:18px;display:none;place-items:center;font:700 16px Sora,sans-serif;color:#fff;background:rgba(0,26,77,.55);border-radius:10px}
+.chatprev.busy .busyover{display:grid}
+.chatside{display:grid;grid-template-rows:auto minmax(0,1fr) auto;border-left:1px solid var(--line);max-height:88vh}
+.chathead{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--line)}
+.chathead h3{margin:0;font:700 16px Sora,sans-serif;flex:1}
+.chatlog{overflow:auto;padding:14px 16px;display:grid;gap:10px;align-content:start}
+.msg{padding:10px 12px;border-radius:12px;font-size:14px;line-height:1.45;max-width:92%;white-space:pre-wrap}
+.msg.u{background:var(--sig);color:#fff;justify-self:end;border-bottom-right-radius:4px}
+.msg.a{background:var(--soft);border:1px solid var(--line);justify-self:start;border-bottom-left-radius:4px}
+.msg.s{font-size:12px;color:var(--mute);justify-self:center;background:none;padding:2px}
+.msg img{max-width:120px;border-radius:6px;display:block;margin-top:6px}
+.chatin{border-top:1px solid var(--line);padding:12px 16px;display:grid;gap:8px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chips button{font:600 12px "IBM Plex Sans",sans-serif;border:1px solid var(--line);background:var(--soft);color:var(--ink);border-radius:999px;padding:4px 10px;cursor:pointer}
+.atts{display:flex;gap:6px;flex-wrap:wrap}.atts span{font-size:12px;background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:3px 8px}
+.atts span b{cursor:pointer;margin-left:6px;color:var(--mute)}
+.chatrow{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;align-items:end}
+.chatrow textarea{min-height:46px;max-height:140px;resize:vertical}
+.iconbtn{min-width:42px;min-height:42px;border-radius:10px;border:1px solid var(--line);background:var(--soft);color:var(--ink);cursor:pointer;font-size:18px}
+/* login */
+.login{position:fixed;inset:0;z-index:80;display:grid;place-items:center;background:linear-gradient(120deg,#001A4D,#002364 55%,#004FB8)}
+.login[hidden]{display:none}
+.login form{background:#fff;color:#14181D;border-radius:16px;padding:28px;width:min(380px,92vw);display:grid;gap:12px;box-shadow:0 30px 80px rgba(0,0,0,.35)}
+.login h2{margin:0;font:700 22px Sora,sans-serif;color:#002364}.login p{margin:0;font-size:14px;color:#5A6470}
+.login input{background:#F8F6F1;color:#14181D}.login .err{color:#B3261E;font-size:13px;min-height:18px}
+.login img{height:52px;justify-self:start;filter:drop-shadow(0 0 0 #002364)}
+.userbox{margin-left:auto;display:flex;gap:10px;align-items:center;font-size:13px;color:rgba(255,255,255,.8)}
+.userbox button{background:none;border:1px solid rgba(255,255,255,.35);color:#fff;border-radius:8px;padding:4px 10px;font:600 12px "IBM Plex Sans",sans-serif;cursor:pointer}
 .fontwarn{background:#FDECEC;color:#8A1C1C;border-radius:10px;padding:10px 14px;font-size:14px;margin:12px max(4vw,16px) 0}
 </style></head><body>
 <header class="top">
-  <div class="brandrow"><img id="hdrlogo" alt="Small Business Podcast"><span class="sep" aria-hidden="true"></span><h1>Thumbnail Studio</h1><p>Paste the unlisted link — we read the episode, find the guest's headshot and design your options.</p></div>
+  <div class="brandrow"><img id="hdrlogo" alt="Small Business Podcast"><span class="sep" aria-hidden="true"></span><h1>Thumbnail Studio</h1><div class="userbox" id="userbox" hidden><span id="whoami"></span><button type="button" id="logout">Sign out</button></div></div>
   <div class="hero">
     <div class="bar">
       <input id="yt" placeholder="Paste the unlisted YouTube link — https://youtu.be/…" autocomplete="off" aria-label="YouTube link">
-      <select id="count" class="cnt" aria-label="How many options"><option value="5">5 options</option><option value="6">6 options</option><option value="8" selected>8 options</option></select>
+      <select id="count" class="cnt" aria-label="How many options"><option value="4" selected>4 options</option><option value="5">5 options</option><option value="6">6 options</option><option value="8">8 options</option></select>
       <button class="go" id="gen" type="button">Generate</button>
     </div>
     <ol class="steps" id="steps"><li data-s="video"><i>1</i>Read video</li><li data-s="guest"><i>2</i>Find guest</li><li data-s="photo"><i>3</i>Fillout headshot</li><li data-s="hooks"><i>4</i>Write hooks</li><li data-s="design"><i>5</i>Design</li></ol>
@@ -150,14 +185,32 @@ details[open] summary{margin-bottom:8px}
 </section>
 
 </main>
+<div class="login" id="login" hidden><form id="loginf"><img id="loginlogo" alt="Small Business Podcast" style="background:#002364;border-radius:10px;padding:8px 12px"><h2>Thumbnail Studio</h2><p>Sign in with your team ID and password.</p>
+  <label>ID<input id="lu" autocomplete="username" required></label><label>Password<input id="lp" type="password" autocomplete="current-password" required></label>
+  <div class="err" id="lerr" role="alert"></div><button class="go" type="submit" style="background:#004FB8;color:#fff">Sign in</button></form></div>
+<dialog class="chatdlg" id="chat" aria-label="AI edit"><div class="chatwrap">
+  <div class="chatprev" id="chatprev"><canvas id="chatcv" width="1280" height="720"></canvas><div class="busyover">Claude is directing a new AI render…</div></div>
+  <div class="chatside"><div class="chathead"><h3 id="chattitle">✦ AI edit</h3><button class="btn" type="button" id="chatclose">Close</button></div>
+    <div class="chatlog" id="chatlog"></div>
+    <div class="chatin"><div class="chips" id="chatchips"><button type="button">Make the headline punchier</button><button type="button">New background idea</button><button type="button">More about the episode topic</button><button type="button">Brighter, cleaner look</button><button type="button">Bigger guest</button></div>
+      <div class="atts" id="chatatts"></div>
+      <div class="chatrow"><button class="iconbtn" type="button" id="chatattach" title="Attach reference images or files" aria-label="Attach reference images or files">📎</button><textarea id="chatmsg" placeholder="Tell Claude what to change… (Enter to send, Shift+Enter for a new line)"></textarea><button class="btn pri" type="button" id="chatsend">Send</button></div>
+      <input type="file" id="chatfile" multiple accept="image/*,application/pdf,.txt,.md,.csv" hidden></div></div></div></dialog>
 <div class="big" id="big" role="dialog" aria-label="Full-size preview"><img id="bigimg" alt="Full-size thumbnail preview"></div>
 <script>
 // On Netlify there is no claude.ai runtime: talk to our own /api functions instead.
 if(!window.claude){
   const toData=b=>new Promise(async(ok)=>{try{const bm=await createImageBitmap(b);const k=Math.min(1,1200/Math.max(bm.width,bm.height));const c=document.createElement('canvas');c.width=Math.round(bm.width*k);c.height=Math.round(bm.height*k);c.getContext('2d').drawImage(bm,0,0,c.width,c.height);ok(c.toDataURL('image/jpeg',.9))}catch(e){ok(null)}});
-  const call=async(prompt,opts={})=>{const images=[];for(const b of (opts.images||[]))images.push(await toData(b));
-    const r=await fetch('/api/claude',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({prompt,images:images.filter(Boolean),tier:opts.modelTier})});
-    const j=await r.json().catch(()=>({}));if(!r.ok){const e=new Error(j.error||('Claude error '+r.status));e.code=r.status===429?'rate_limited':'error';throw e}return j};
+  const big=async d=>{if(!d||d.length<60000||d.startsWith('blob:'))return d;const r=await fetch('/api/stash',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({data:d})});const j=await r.json().catch(()=>({}));if(!j.key)throw new Error(j.error||'Upload failed');return j.key};
+  const call=async(prompt,opts={})=>{const images=[];for(const b of (opts.images||[]))images.push(await big(typeof b==='string'?b:await toData(b)));
+    const id=(crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2));
+    const r=await fetch('/api/claude-bg',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id,prompt,images:images.filter(Boolean),files:opts.files||[],web:!!opts.web})});
+    if(r.status===401){showLogin();throw new Error('Please sign in again.')}
+    if(r.status!==202&&!r.ok)throw new Error('Claude could not start ('+r.status+')');
+    for(let t=0;t<120;t++){await new Promise(z=>setTimeout(z,t<5?1200:2500));const q=await (await fetch('/api/render-result?id='+id)).json().catch(()=>({}));
+      if(q.status==='done')return q;if(q.status==='error'){const e=new Error(q.error||'Claude error');e.code=q.code===429?'rate_limited':'error';throw e}}
+    throw new Error('Claude took too long — try again.')};
+  window.__askClaude=call;
   const sample=Object.assign(async(p,o)=>({text:(await call(p,o)).text}),{json:async(p,o)=>(await call(p,o)).json,limits:async()=>({images:true})});
   window.claude={use:n=>Promise.resolve(n==='sample'?sample:null)};window.__HOSTED=true;
 }
@@ -249,7 +302,7 @@ function fallback(){
   const free=MOTIFS.filter(m=>!hist.slice(-6).includes(m));const hl=($('desc').value.match(/\d\)\s*([^:\n]+):/)||[]);
   return ORDER.map((st,i)=>({layout:st,keyword:i%2?words.slice(-2).join(' ').toUpperCase()||l1:l1,phrase:l2,...(st==='quote'?{phrase:$('guest').value.toUpperCase()}:{}),quote:hl[1]?hl[1].trim()+' comes first.':'Start with the problem, not the tool.',motif:free[i%free.length],accent:'Technology',why:'Offline draft built from the title — edit the lines.'}));
 }
-async function makeConcepts(){
+async function makeConcepts(n){
   if(!sample)return fallback();
   const prompt=`You are a senior YouTube thumbnail designer for the CanadianSME Small Business Podcast (audience: Canadian small and medium business owners).
 Study how top interview shows (Diary of a CEO, My First Million, How I Built This) package episodes: one idea, a curiosity gap, 2-5 bold words, the guest's face as hero. Then write packaging for THIS episode only.
@@ -260,17 +313,18 @@ Pasted details (may include YouTube Studio clutter — ignore UI labels, visibil
 ${$('desc').value.slice(0,5000)}
 
 First extract: title (episode title), guest (full name), company (guest's company).
-Then give exactly 8 concepts, one per style, in this order: ${JSON.stringify(ORDER)}.
-For every style except "quote": keyword = line 1 (white, 1-3 words, max 16 chars) and phrase = line 2 (yellow, 1-3 words, max 18 chars). Together they read as one punchy 2-5 word hook, like our best thumbnails: "OLD TECH. / BIG CYBER RISK.", "MOVE BEYOND / PERFORMATIVE", "AI SEARCH / CODES", "BREAK / INDUSTRY BARRIERS". Make all 8 hooks DIFFERENT angles (problem, payoff, contrarian, number from the details, question, warning, how-to, identity).
+You may use web search to check the guest, the company and the topic so every hook is accurate.
+Then give exactly ${n} concepts, each with a DIFFERENT layout from ${JSON.stringify(ORDER)} — pick the ${n} layouts that suit this episode best (prefer box, brush, scene, left, spot; use quote only when the guest has a clear stance).
+For every style except "quote": keyword = line 1 (white, 1-3 words, max 16 chars) and phrase = line 2 (yellow, 1-3 words, max 18 chars). Together they read as one punchy 2-5 word hook, like our best thumbnails: "OLD TECH. / BIG CYBER RISK.", "MOVE BEYOND / PERFORMATIVE", "AI SEARCH / CODES", "BREAK / INDUSTRY BARRIERS". Make all hooks DIFFERENT angles (problem, payoff, contrarian, number from the details, question, warning, how-to, identity).
 "quote": quote = short first-person line (max 52 chars) the guest clearly stands for, based ONLY on the details; phrase = guest full name.
 Never invent numbers.
 Rules: concrete, plainspoken, intriguing but honest (no clickbait the episode can't pay off), no hype words (game-changing, ecosystem, revolutionize, unlock), no emoji, say SME not SMB.
-Visual (motif) for each: pick from ${JSON.stringify(MOTIFS)} — SPECIFIC to this episode's real subject (it drives the background scene: rising-bars/coin = growth chart, shield/padlock = cyber, building/people/handshake = city skyline, map-route/parcel/cart = globe network, others = glowing icon hub); use at least 4 different motifs across the 8, AVOID recently used: ${JSON.stringify(hist.slice(-8))}. Use rising-bars or shield only if the episode is literally about growth charts or security.
+Visual (motif) for each: pick from ${JSON.stringify(MOTIFS)} — SPECIFIC to this episode's real subject (it drives the background scene: rising-bars/coin = growth chart, shield/padlock = cyber, building/people/handshake = city skyline, map-route/parcel/cart = globe network, others = glowing icon hub); use different motifs across the concepts, AVOID recently used: ${JSON.stringify(hist.slice(-8))}. Use rising-bars or shield only if the episode is literally about growth charts or security.
 accent from ${JSON.stringify(Object.keys(ACC))} matching the topic.
 scene = one vivid sentence describing a cinematic 3D background scene for THIS hook (concrete objects and a visual metaphor, e.g. 'messy glowing spreadsheets turning into clean data streams that flow into a glowing data-foundation block with an AI chip on top'); no people, no text in the scene.
 why = one short sentence on why this hook and visual fit this episode.
 Return ONLY JSON: {"title":"","guest":"","company":"","concepts":[{"layout":"box","keyword":"","phrase":"","quote":"","motif":"","accent":"","scene":"","why":""},...]}`;
-  try{const r=await sample.json(prompt,{modelTier:'default'});if(r&&Array.isArray(r.concepts)&&r.concepts.length){if(r.title&&!$('title').value.trim())$('title').value=r.title;if(r.guest&&!$('guest').value.trim())$('guest').value=r.guest;if(r.company&&!$('co').value.trim())$('co').value=r.company;return r.concepts.slice(0,8)}}catch(e){if(e&&e.code==='rate_limited')status('Claude is busy — using offline concepts.')}
+  try{const r=await sample.json(prompt,{web:true});if(r&&Array.isArray(r.concepts)&&r.concepts.length){if(r.title&&!$('title').value.trim())$('title').value=r.title;if(r.guest&&!$('guest').value.trim())$('guest').value=r.guest;if(r.company&&!$('co').value.trim())$('co').value=r.company;return r.concepts.slice(0,8)}}catch(e){if(e&&e.code==='rate_limited')status('Claude is busy — using offline concepts.')}
   return fallback();
 }
 const STEPS=['video','guest','photo','hooks','design'];
@@ -326,15 +380,16 @@ $('gen').onclick=async e=>{
   e.preventDefault();$('gen').disabled=true;const ok=await autoFill();$('gen').disabled=false;if(!ok)return;if(!$('title').value.trim()&&!$('desc').value.trim()){status('Paste the YouTube link first.');$('yt').focus();return}if(!photo){status('Add the guest photo (none found in Fillout).');return}
   if(!(await fontsReady)){status('Brand fonts did not load — reload the page.');return}
   $('gen').disabled=true;step('hooks');status(sample?'Claude is reading the episode and writing the hooks…':'Building options…');
-  const n=+$('count').value;skeletons(n);runId=newId();concepts=(await makeConcepts()).slice(0,n).map((c,i)=>({layout:LAYOUTS[c.layout]?c.layout:ORDER[i],keyword:String(c.keyword||'').toUpperCase(),phrase:String(c.phrase||'').toUpperCase(),quote:String(c.quote||''),motif:MOTIFS.includes(c.motif)?c.motif:MOTIFS[i],accent:ACC[c.accent]?c.accent:'Technology',why:String(c.why||''),scene:String(c.scene||''),ai:null}));
+  const n=+$('count').value;skeletons(n);runId=newId();concepts=(await makeConcepts(n)).slice(0,n).map((c,i)=>({layout:LAYOUTS[c.layout]?c.layout:ORDER[i],keyword:String(c.keyword||'').toUpperCase(),phrase:String(c.phrase||'').toUpperCase(),quote:String(c.quote||''),motif:MOTIFS.includes(c.motif)?c.motif:MOTIFS[i],accent:ACC[c.accent]?c.accent:'Technology',why:String(c.why||''),scene:String(c.scene||''),ai:null}));
   picked=-1;step('design');
-  render();step('design',true);status('Done — saved to Recents. Edit any line to update the preview, try an AI scene, then pick one.');$('gen').disabled=false;saveRun();
+  render();step('design',true);$('gen').disabled=false;saveRun();
+  if(window.__HOSTED&&photo){status('Designs ready — enhancing every option with AI (about a minute)…');autoEnhance()}else status('Done — saved to Recents. Pick one, or open ✦ AI edit to refine.');
 };
 
 // ---------- cards ----------
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function photoForAI(){if(!photo)return null;const b=photoBox||{x:0,y:0,w:1,h:1};const sw=b.w*photo.width,sh=b.h*photo.height;const k=Math.min(1,900/Math.max(sw,sh));const c=document.createElement('canvas');c.width=Math.round(sw*k);c.height=Math.round(sh*k);c.getContext('2d').drawImage(photo,b.x*photo.width,b.y*photo.height,sw,sh,0,0,c.width,c.height);let q=.85,u;do{u=c.toDataURL('image/jpeg',q);q-=.1}while(u.length>200000&&q>.3);return u}
-function aiPrompt(c){
+function aiPrompt(c,extra,nrefs){
   const left=c.layout==='left'||c.layout==='quote';
   const guest=left?'LEFT':'RIGHT',free=left?'RIGHT':'LEFT';
   return `Create a 16:9 YouTube thumbnail BACKGROUND PLATE (scene + guest only) for the CanadianSME Small Business Podcast (Canadian small-business audience).
@@ -342,27 +397,34 @@ Guest: use the person in the attached photo on the ${guest} side (about 40% of t
 Background: ${c.scene||'a cinematic 3D scene that visualises the episode topic'}. Dark navy to royal blue palette (#001A4D, #002364, #004FB8) with glowing cyan (#3FB8FF) and warm amber (#F6AA32) accents, light flares, glowing particles, depth of field, soft haze; high-end 3D render; the scene continues behind the guest.
 Composition: put the topic objects in the middle and upper part of the ${free} side. Keep the lower ${free} area (about 55% of the width x 45% of the height) calm, dark and uncluttered — our headline is placed there afterwards. Keep the top-left corner (about 25% x 18%) plain and dark for our logo.
 ABSOLUTELY NO TEXT: no letters, words, numbers, captions, signs, screens with writing, labels, logos or watermarks anywhere in the image.
-Episode topic: ${$('title').value}`}
-async function aiRender(i,btn){const c=concepts[i];if(!photo){status('Add the guest photo first.');return}
-  btn.disabled=true;btn.textContent='Rendering… (~1 min)';const id=(crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random().toString(16).slice(2));
-  const card=btn.closest('.proof');card&&card.classList.add('busy');
-  try{const r=await fetch('/api/render',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id,prompt:aiPrompt(c),photo:photoForAI()})});if(r.status!==202&&!r.ok)throw new Error('Could not start the render ('+r.status+')');
-    status(`Option ${i+1}: the AI image is rendering — this takes about a minute.`);
+Episode topic: ${$('title').value}${extra?`
+Art direction from the editor (follow closely): ${extra}`:''}${nrefs?`
+The first attached image is the guest. The other ${nrefs} attached image(s) are references for style, mood or objects only — never copy their text, logos or people.`:''}`}
+function cardOf(i){return document.querySelector(`.proof[data-i="${i}"]`)}
+function setBusy(i,on){const c=concepts[i];if(c)c.busy=on;const el=cardOf(i);el&&el.classList.toggle('busy',on);if(chatIdx===i)$('chatprev').classList.toggle('busy',on)}
+async function aiRenderIdx(i,extra,refs){const c=concepts[i];if(!c||!photo)return false;setBusy(i,true);
+  const id=newId();
+  try{const r=await fetch('/api/render',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id,prompt:aiPrompt(c,extra,(refs||[]).length),photo:await stash(photoForAI()),refs:refs||[]})});
+    if(r.status===401){showLogin();throw new Error('Please sign in again.')}
+    if(r.status!==202&&!r.ok)throw new Error('Could not start the render ('+r.status+')');
     await new Promise(z=>setTimeout(z,20000));for(let t=0;t<40;t++){await new Promise(z=>setTimeout(z,6000));const q=await (await fetch('/api/render-result?id='+id)).json();
-      if(q.status==='done'){const img=new Image();await new Promise((ok,no)=>{img.onload=ok;img.onerror=no;img.src=q.image});c.ai=img;c.aiSrc=q.image;render();saveRun();status(`Option ${i+1}: AI scene by ${q.model}. Headline set in Sora on top, with your exact logo.`+(q.note?` (OpenAI skipped: ${q.note})`:''));return}
+      if(q.status==='done'){const img=await imgFrom(q.image);if(concepts[i]!==c)return false;c.ai=img;c.aiErr='';c.model=q.model;setBusy(i,false);render();if(chatIdx===i)drawChat();saveRun();return q}
       if(q.status==='error')throw new Error(q.error)}
-    throw new Error('The render took too long — try again.')}
-  catch(e){status('AI render failed: '+e.message);card&&card.classList.remove('busy');btn.disabled=false;btn.textContent='✦ AI scene'}}
+    throw new Error('The render took too long.')}
+  catch(e){c.aiErr=String(e.message||e);setBusy(i,false);render();return {error:c.aiErr}}}
+async function autoEnhance(){const res=await Promise.all(concepts.map((c,i)=>aiRenderIdx(i)));
+  const ok=res.filter(r=>r&&!r.error).length,bad=res.filter(r=>r&&r.error);
+  const m=res.find(r=>r&&r.model);status(ok?`Enhanced ${ok} of ${concepts.length} options with AI${m?' ('+m.model+')':''}. Open ✦ AI edit on any option to refine it.`+(m&&m.note?' Note: '+m.note:''):'AI enhancement failed: '+(bad[0]?bad[0].error:'unknown')+' — the brand designs are shown instead.')}
 function render(){
   $('reshead').textContent=concepts.length?`${concepts.length} options${$('guest').value?' — '+$('guest').value:''}`:'Your options';
-  $('proofs').innerHTML=concepts.map((c,i)=>`<article class="proof${i===picked?' pick':''}" data-i="${i}"><div class="cvwrap"><canvas width="${W}" height="${H}" aria-label="Thumbnail option ${i+1}"></canvas><span class="chip">${i+1} · ${esc(LAYOUTS[c.layout]||'')}</span>${c.ai?'<span class="chip ai">AI scene</span>':''}</div>
+  $('proofs').innerHTML=concepts.map((c,i)=>`<article class="proof${i===picked?' pick':''}${c.busy?' busy':''}" data-i="${i}"><div class="cvwrap"><canvas width="${W}" height="${H}" aria-label="Thumbnail option ${i+1}"></canvas><span class="chip">${i+1} · ${esc(LAYOUTS[c.layout]||'')}</span>${c.ai?'<span class="chip ai">AI enhanced</span>':''}</div>
   <div class="meta"><p class="why">${esc(c.why)}</p>
   <div class="row"><label>${c.layout==='quote'?'(not shown)':'Line 1 · white'}<input data-k="keyword" value="${esc(c.keyword)}"></label>
   <label>${c.layout==='quote'?'Name line':'Line 2 · amber'}<input data-k="phrase" value="${esc(c.phrase)}"></label></div>
   ${c.layout==='quote'?`<label>Quote<input data-k="quote" value="${esc(c.quote)}"></label>`:''}
   <details><summary>Visual &amp; colour</summary><div class="row"><label>Visual<select data-k="motif">${MOTIFS.map(m=>`<option${m===c.motif?' selected':''}>${m}</option>`).join('')}</select></label>
   <label>Topic colour<select data-k="accent">${Object.keys(ACC).map(a=>`<option${a===c.accent?' selected':''}>${a}</option>`).join('')}</select></label></div></details>
-  <div class="acts">${window.__HOSTED?`<button class="btn" data-a="ai">${c.ai?'Re-render AI scene':'✦ AI scene'}</button>${c.ai?'<button class="btn" data-a="design">Back to design</button>':''}`:''}<button class="btn${i===picked?' pri':''}" data-a="pick">${i===picked?'✓ Picked':'Pick'}</button><button class="btn" data-a="dl">Download PNG</button></div></div></article>`).join('');
+  ${c.aiErr?`<p class="why" style="color:#B3261E">AI enhance failed: ${esc(c.aiErr.slice(0,160))}</p>`:''}<div class="acts">${window.__HOSTED?'<button class="btn pri" data-a="chat">✦ AI edit</button>':''}<button class="btn${i===picked?' pri':''}" data-a="pick">${i===picked?'✓ Picked':'Pick'}</button><button class="btn" data-a="dl">Download</button>${window.__HOSTED?'<button class="btn" data-a="yt">▶ Add to video</button>':''}</div></div></article>`).join('');
   redraw();
 }
 function skeletons(n){$('reshead').textContent='Designing…';$('proofs').innerHTML=Array.from({length:n},()=>'<div class="skel"><div></div><p></p></div>').join('')}
@@ -371,8 +433,8 @@ $('proofs').addEventListener('input',e=>{const card=e.target.closest('.proof');i
 $('proofs').addEventListener('click',async e=>{
   const cvx=e.target.closest('.proof canvas');if(cvx){const im=$('bigimg');im.src=cvx.toDataURL('image/png');$('big').classList.add('on');return}
   const b=e.target.closest('button');if(!b)return;const i=+b.closest('.proof').dataset.i;const c=concepts[i];
-  if(b.dataset.a==='design'){c.ai=null;c.aiSrc=null;render();saveRun();return}
-  if(b.dataset.a==='ai'){aiRender(i,b);return}
+  if(b.dataset.a==='chat'){openChat(i);return}
+  if(b.dataset.a==='yt'){addToVideo(i,b);return}
   if(b.dataset.a==='pick'){picked=i;hist.push(c.motif);hist=hist.slice(-30);store.set('tt_hist',hist);showHist();render();saveRun();status(`Option ${i+1} picked and saved to Recents.`)}
   if(b.dataset.a==='dl'&&!fontsOK){status('Brand fonts are not loaded — reload the page before downloading.');return}
   if(b.dataset.a==='dl'){const cv=b.closest('.proof').querySelector('canvas');const blob=await new Promise(r=>cv.toBlob(r,'image/png'));
@@ -385,6 +447,83 @@ let fontsOK=false;
 const fontsReady=Promise.all(['800 100px Sora','700 60px Sora','700 60px "IBM Plex Sans"','600 20px "IBM Plex Sans"'].map(f=>document.fonts.load(f))).then(()=>{
   fontsOK=document.fonts.check('800 40px Sora')&&document.fonts.check('700 40px "IBM Plex Sans"');$('fontwarn').hidden=fontsOK;if(fontsOK)redraw();return fontsOK}).catch(()=>{$('fontwarn').hidden=false;return false});
 
+// ---------- big files go to storage first (background jobs only take small requests) ----------
+async function stash(d){if(!d||d.length<60000)return d;const r=await fetch('/api/stash',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({data:d})});
+  if(r.status===401){showLogin();throw new Error('Please sign in again.')}const j=await r.json();if(!j.key)throw new Error(j.error||'Upload failed');return j.key}
+
+// ---------- ✦ AI edit: chat with Claude about one option ----------
+let chatIdx=-1,chatFiles=[],chatBusy=false;
+function drawChat(){if(chatIdx<0||!concepts[chatIdx])return;draw($('chatcv'),concepts[chatIdx]);$('chatprev').classList.toggle('busy',!!concepts[chatIdx].busy)}
+function chatLog(){const c=concepts[chatIdx];$('chatlog').innerHTML=(c.chat||[]).map(m=>`<div class="msg ${m.r}">${esc(m.t)}${(m.imgs||[]).map(u=>`<img src="${u}" alt="">`).join('')}</div>`).join('')||'<div class="msg s">Ask Claude for any change: new headline, different background, brighter look, use a reference image… Claude decides what to change and directs the image model.</div>';$('chatlog').scrollTop=1e9}
+function chatAtts(){$('chatatts').innerHTML=chatFiles.map((f,k)=>`<span>${esc(f.name)}<b data-k="${k}" title="Remove">✕</b></span>`).join('')}
+function openChat(i){chatIdx=i;chatFiles=[];chatAtts();const c=concepts[i];$('chattitle').textContent=`✦ AI edit — option ${i+1}`;chatLog();$('chat').showModal();drawChat();setTimeout(()=>$('chatmsg').focus(),50)}
+$('chatclose').onclick=()=>$('chat').close();
+$('chat').addEventListener('close',()=>{chatIdx=-1});
+$('chatattach').onclick=()=>$('chatfile').click();
+$('chatatts').onclick=e=>{const k=e.target.dataset.k;if(k!==undefined){chatFiles.splice(+k,1);chatAtts()}};
+$('chatchips').onclick=e=>{const b=e.target.closest('button');if(b){$('chatmsg').value=b.textContent;sendChat()}};
+$('chatmsg').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendChat()}});
+$('chatsend').onclick=()=>sendChat();
+const readAs=(f,how)=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=no;r[how](f)});
+$('chatfile').onchange=async e=>{for(const f of [...e.target.files].slice(0,6)){try{
+  if(f.type.startsWith('image/')){const im=await imgFrom(await readAs(f,'readAsDataURL'));chatFiles.push({name:f.name,type:'image/jpeg',data:jpeg(im,1400,1400,.88),img:true})}
+  else if(f.type==='application/pdf'){if(f.size>4e6){status(f.name+' is over 4 MB — skipped.');continue}chatFiles.push({name:f.name,type:f.type,data:await readAs(f,'readAsDataURL')})}
+  else{if(f.size>3e5){status(f.name+' is too large — skipped.');continue}chatFiles.push({name:f.name,type:'text/plain',data:await readAs(f,'readAsText')})}
+}catch(_){}}e.target.value='';chatAtts()};
+async function sendChat(){if(chatBusy||chatIdx<0)return;const text=$('chatmsg').value.trim();if(!text&&!chatFiles.length)return;
+  const i=chatIdx,c=concepts[i];c.chat=c.chat||[];const files=chatFiles;chatFiles=[];chatAtts();$('chatmsg').value='';
+  c.chat.push({r:'u',t:text||'(see attached)',imgs:files.filter(f=>f.img).map(f=>f.data)});c.chat.push({r:'s',t:'Claude is thinking…'});chatLog();chatBusy=true;$('chatsend').disabled=true;
+  try{
+    const cv=document.createElement('canvas');cv.width=W;cv.height=H;draw(cv,c);const cur=cv.toDataURL('image/jpeg',.85);
+    const hist=c.chat.slice(0,-2).filter(m=>m.r!=='s').slice(-10).map(m=>(m.r==='u'?'User: ':'You: ')+m.t).join('\n');
+    const prompt=`You are the lead art director for CanadianSME Small Business Podcast YouTube thumbnails. You lead the whole job: you decide every change and you direct the image model (ChatGPT / Gemini), which only paints the background scene and the guest. No mistakes are acceptable.
+BRAND RULES (never break): the app adds the exact podcast logo top-left; the app draws the headline itself in Sora — line 1 white (1-3 words, max 16 chars), line 2 on an amber bar (1-3 words, max 18 chars); the image model must NEVER add text, letters, numbers or logos; palette navy #001A4D/#002364/#004FB8, cyan #3FB8FF, amber #F6AA32; the guest must look exactly like their photo (face, skin tone, hair, clothes); partner names only for sponsored episodes; hooks are plainspoken and honest, no hype words (game-changing, ecosystem, revolutionize, unlock), never invent numbers, say SME not SMB. Use web search if a fact needs checking.
+EPISODE: ${$('title').value}
+Guest: ${$('guest').value} · ${$('co').value}
+Details: ${$('desc').value.slice(0,1500)}
+CURRENT OPTION: ${JSON.stringify({layout:c.layout,keyword:c.keyword,phrase:c.phrase,quote:c.quote,accent:c.accent,motif:c.motif,scene:c.scene})}
+Layouts: ${JSON.stringify(ORDER)} · Accents: ${JSON.stringify(Object.keys(ACC))}
+The first image is the current thumbnail${files.length?'; the other images/files are references the user attached':''}.
+${hist?'Conversation so far:\n'+hist+'\n':''}USER REQUEST: ${text||'Use the attached reference(s) to improve this thumbnail.'}
+
+Decide the best change. Text, layout and colour changes are applied instantly; set "rerender" only when the background scene or the look of the image must change.
+Return ONLY JSON: {"reply":"1-3 short sentences to the user: what you changed and why (or one question if the request is truly unclear)","update":{"keyword":"","phrase":"","quote":"","layout":"","accent":""},"rerender":false,"scene":"full new scene description for the image model (concrete objects, metaphor, lighting) — only if rerender","direction":"extra precise instructions for the image model — only if rerender","useRefs":false}
+Leave update fields empty ("") that should not change.`;
+    const images=[await stash(cur)];const fs=[];for(const f of files)fs.push({name:f.name,type:f.type,data:await stash(f.data)});
+    const q=await window.__askClaude(prompt,{images,files:fs,web:true});const j=q.json||{};
+    c.chat.pop();const u=j.update||{};
+    for(const k of ['keyword','phrase','quote'])if(typeof u[k]==='string'&&u[k].trim())c[k]=k==='quote'?u[k].trim():u[k].trim().toUpperCase();
+    if(u.layout&&LAYOUTS[u.layout])c.layout=u.layout;if(u.accent&&ACC[u.accent])c.accent=u.accent;
+    c.chat.push({r:'a',t:j.reply||q.text||'Done.'});render();drawChat();chatLog();saveRun();
+    if(j.rerender){if(j.scene)c.scene=String(j.scene);c.chat.push({r:'s',t:'Rendering the new AI image (about a minute)…'});chatLog();
+      const refs=[];if(j.useRefs)for(const f of files.filter(f=>f.img))refs.push(await stash(f.data));
+      const res=await aiRenderIdx(i,String(j.direction||''),refs);c.chat.pop();c.chat.push({r:'s',t:res&&!res.error?`New image ready (${res.model}).`:'The AI render failed: '+(res&&res.error||'unknown')});if(chatIdx===i){chatLog();drawChat()}}
+  }catch(e){if(c.chat[c.chat.length-1]?.r==='s')c.chat.pop();c.chat.push({r:'s',t:'Something went wrong: '+(e.message||e)});chatLog()}
+  finally{chatBusy=false;$('chatsend').disabled=false}}
+
+// ---------- ▶ Add to video (YouTube) ----------
+async function addToVideo(i,btn){const url=$('yt').value.trim();if(!url){status('Paste the YouTube link first.');return}
+  if(!confirm(`Set option ${i+1} as the thumbnail of this YouTube video?\n${url}`))return;
+  btn.disabled=true;const old=btn.textContent;btn.textContent='Uploading…';
+  try{const cv=document.createElement('canvas');cv.width=W;cv.height=H;draw(cv,concepts[i]);let q=.92,img;do{img=cv.toDataURL('image/jpeg',q);q-=.06}while(img.length>2.6e6&&q>.5);
+    const r=await fetch('/api/set-thumbnail',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({url,image:img})});const j=await r.json().catch(()=>({}));
+    if(j.needsConnect){status('Connect the CanadianSME YouTube channel first — a Google window is opening. Then click ▶ Add to video again.');window.open('/api/youtube-connect','_blank');return}
+    if(r.status===401){showLogin();return}
+    if(!r.ok)throw new Error(j.error||('YouTube '+r.status));
+    picked=i;render();saveRun();status(`Done — option ${i+1} is now the thumbnail on YouTube${j.channel?' ('+j.channel+')':''}. It can take a few minutes to show everywhere.`)}
+  catch(e){status('Could not add to video: '+e.message)}
+  finally{btn.disabled=false;btn.textContent=old}}
+
+// ---------- team login ----------
+function showLogin(msg){$('login').hidden=false;$('lerr').textContent=msg||'';setTimeout(()=>$('lu').focus(),50)}
+$('loginlogo').src=LOGO;
+$('loginf').onsubmit=async e=>{e.preventDefault();$('lerr').textContent='';
+  const r=await fetch('/api/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id:$('lu').value,password:$('lp').value})});const j=await r.json().catch(()=>({}));
+  if(!r.ok){$('lerr').textContent=j.error||'Sign-in failed.';return}$('lp').value='';$('login').hidden=true;signedIn(j.user)};
+function signedIn(u){$('whoami').textContent='Signed in as '+u;$('userbox').hidden=false;loadRecents()}
+$('logout').onclick=async()=>{await fetch('/api/login',{method:'DELETE'});location.reload()};
+if(window.__HOSTED)fetch('/api/login').then(async r=>{const j=await r.json().catch(()=>({}));if(r.ok)signedIn(j.user);else showLogin(j.configured===false?'Team IDs are not set up yet.':'')}).catch(()=>showLogin());
+
 // ---------- recents (shared, saved on Netlify) ----------
 let runId=null,saveT=null,recentList=[];
 const newId=()=>(crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2));
@@ -395,7 +534,7 @@ async function doSave(){try{
   const preview=jpeg(cv,400,225,.8);
   const state={yt:$('yt').value,title:$('title').value,desc:$('desc').value,guest:$('guest').value,co:$('co').value,sponsor:$('sponsor').checked,cutChecked:$('cut').checked,
     picked,photoBox,cut:!!cut,src:lastSrc,photo:photo?jpeg(photo,1400,1400,.88):null,
-    concepts:concepts.map(c=>({...c,ai:null,aiSrc:c.ai?jpeg(c.ai,1280,1280,.86):null}))};
+    concepts:concepts.map(c=>({...c,ai:null,busy:false,aiSrc:c.ai?jpeg(c.ai,1280,1280,.86):null}))};
   const r=await fetch('/api/recents',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id:runId,meta:{title:$('title').value,guest:$('guest').value,company:$('co').value,url:$('yt').value,options:concepts.length,ai:concepts.filter(c=>c.ai).length,picked:picked>=0},preview,state})});
   if(r.ok){const j=await r.json();showRecents(j.items||[])}
 }catch(e){}}
@@ -409,10 +548,9 @@ $('recents').addEventListener('click',async e=>{const b=e.target.closest('.rec')
     runId=b.dataset.id;$('yt').value=st.yt||'';filledFor=st.yt||'';$('title').value=st.title||'';$('desc').value=st.desc||'';$('guest').value=st.guest||'';$('co').value=st.co||'';$('sponsor').checked=!!st.sponsor;$('cut').checked=!!st.cutChecked;epView();
     if(st.photo){photo=await imgFrom(st.photo);photoBox=st.photoBox||null;cut=st.cut?cutout(photo):null;$('prev').src=st.photo;$('prev').hidden=false;$('dropTxt').hidden=true;photoManual=true}
     st.src?srcInfo(st.src):srcInfo(null);photoSource=st.src?(st.src.source||'fillout'):'upload';markSrc();$('gpick').hidden=true;
-    concepts=await Promise.all((st.concepts||[]).map(async c=>({...c,ai:c.aiSrc?await imgFrom(c.aiSrc):null})));picked=st.picked??-1;stepsReset();render();showRecents(recentList);
+    concepts=await Promise.all((st.concepts||[]).map(async c=>({...c,busy:false,ai:c.aiSrc?await imgFrom(c.aiSrc):null})));picked=st.picked??-1;stepsReset();render();showRecents(recentList);
     status(`Opened ${st.guest||'episode'} from Recents.`);window.scrollTo({top:0,behavior:'smooth'})}
   catch(err){status('Could not open that one.')}});
-loadRecents();
 
 // ---------- drawing ----------
 const AMBER='#F6AA32',INK='#14181D';

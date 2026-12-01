@@ -1,6 +1,8 @@
 // GET /api/health -> checks every connection the studio uses (no image is generated, nothing is charged except a tiny Claude call)
 import type { Config } from "@netlify/functions"
 import { createSign } from "node:crypto"
+import { accessToken, clientId } from "../lib/youtube-auth.mts"
+import { userFrom, unauthorized } from "../lib/auth.mts"
 
 function pemKey(raw: string) {
   let k = String(raw || "").trim().replace(/^"|"$/g, "").replace(/\\n/g, "\n")
@@ -12,7 +14,8 @@ function pemKey(raw: string) {
 async function check(name: string, fn: () => Promise<string>) {
   try { return { name, ok: true, detail: await fn() } } catch (e: any) { return { name, ok: false, detail: String(e?.message || e).slice(0, 300) } }
 }
-export default async () => {
+export default async (req: Request) => {
+  if (!userFrom(req)) return unauthorized()
   const results = await Promise.all([
     check("YouTube", async () => {
       const k = Netlify.env.get("YOUTUBE_API_KEY"); if (!k) throw new Error("YOUTUBE_API_KEY missing")
@@ -30,7 +33,7 @@ export default async () => {
       const base = (process.env.ANTHROPIC_BASE_URL || "https://api.anthropic.com").replace(/\/$/, "")
       const r = await fetch(base + "/v1/messages", { method: "POST", headers: { "content-type": "application/json", "x-api-key": k, "anthropic-version": "2023-06-01" }, body: JSON.stringify({ model: "claude-haiku-5-5", max_tokens: 5, messages: [{ role: "user", content: "Say OK" }] }) })
       const j: any = await r.json(); if (!r.ok) throw new Error(j?.error?.message || `Claude ${r.status}`)
-      return `OK — ${process.env.ANTHROPIC_BASE_URL ? "via Netlify AI Gateway" : "your own Anthropic key"}`
+      return `OK — your own Anthropic key · lead model ${process.env.CLAUDE_MODEL || "claude-opus-5-5"}`
     }),
     check("OpenAI images", async () => {
       const k = process.env.OPENAI_API_KEY; if (!k) throw new Error("OPENAI_API_KEY missing")
@@ -55,6 +58,11 @@ export default async () => {
       const j: any = await (await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(name)&supportsAllDrives=true&includeItemsFromAllDrives=true&corpora=allDrives`, { headers: { Authorization: `Bearer ${t.access_token}` } })).json()
       if (j.error) throw new Error(j.error.message)
       return j.files?.length ? `OK — can see guest folders (e.g. "${j.files[0].name}")` : "Logged in, but no guest folders visible yet — share the \"Stay Tuned Posting\" folder with the service account"
+    }),
+    check("YouTube channel (Add to video)", async () => {
+      if (!clientId()) throw new Error("YT_OAUTH_CLIENT_ID / YT_OAUTH_CLIENT_SECRET missing")
+      const t = await accessToken(); if (!t) throw new Error("not connected yet — open /api/youtube-connect once")
+      return `OK — connected to "${t.channel || "channel"}"`
     }),
   ])
   return Response.json({ checkedAt: new Date().toISOString(), results })

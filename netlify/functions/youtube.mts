@@ -2,6 +2,7 @@
 // Works for unlisted videos. Uses the YouTube Data API when YOUTUBE_API_KEY is set,
 // otherwise reads the public watch page (no key needed).
 import type { Config } from "@netlify/functions"
+import { userFrom, unauthorized } from "../lib/auth.mts"
 
 function videoId(u: string): string | null {
   const m = u.match(/(?:youtu\.be\/|v=|\/shorts\/|\/live\/|\/embed\/)([A-Za-z0-9_-]{11})/) || u.match(/^([A-Za-z0-9_-]{11})$/)
@@ -31,6 +32,7 @@ async function viaPage(id: string) {
 }
 
 export default async (req: Request) => {
+  if (!userFrom(req)) return unauthorized()
   const url = new URL(req.url).searchParams.get("url") || ""
   const id = videoId(url.trim())
   if (!id) return Response.json({ error: "That doesn't look like a YouTube link." }, { status: 400 })
