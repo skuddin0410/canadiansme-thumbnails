@@ -1,0 +1,8 @@
+{
+  "name": "csme-thumbnail-studio",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@netlify/blobs": "latest"
+  }
+}
