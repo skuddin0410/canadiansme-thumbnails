@@ -3,14 +3,8 @@ import type { Config } from "@netlify/functions"
 import { createSign } from "node:crypto"
 import { accessToken, clientId } from "../lib/youtube-auth.mts"
 import { userFrom, unauthorized } from "../lib/auth.mts"
+import { pemKey, pemDiag } from "../lib/pem.mts"
 
-function pemKey(raw: string) {
-  let k = String(raw || "").trim().replace(/^"|"$/g, "").replace(/\\n/g, "\n")
-  const m = k.match(/-----BEGIN ([A-Z ]*PRIVATE KEY)-----([\s\S]*?)-----END [A-Z ]*PRIVATE KEY-----/)
-  if (!m) return k
-  const body = m[2].replace(/[^A-Za-z0-9+/=]/g, "")
-  return `-----BEGIN ${m[1]}-----\n${body.match(/.{1,64}/g)!.join("\n")}\n-----END ${m[1]}-----\n`
-}
 async function check(name: string, fn: () => Promise<string>) {
   try { return { name, ok: true, detail: await fn() } } catch (e: any) { return { name, ok: false, detail: String(e?.message || e).slice(0, 300) } }
 }
@@ -44,11 +38,12 @@ export default async (req: Request) => {
       return `Key OK — image models: ${img.slice(0, 5).join(", ") || "none listed"} (credits are only checked on a real render)`
     }),
     check("Gemini (backup)", async () => {
-      if (!process.env.GEMINI_API_KEY) throw new Error("not available"); return `OK — ${process.env.GOOGLE_GEMINI_BASE_URL ? "via Netlify AI Gateway" : "your own key"}`
+      if (!process.env.GEMINI_API_KEY) throw new Error("not available"); return `OK — ${/^AIza/.test(process.env.GEMINI_API_KEY) ? "your own Gemini key (no Netlify credits)" : "via Netlify AI Gateway (uses Netlify credits)"}`
     }),
     check("Google Drive", async () => {
       const email = Netlify.env.get("GOOGLE_SA_EMAIL"), key = pemKey(Netlify.env.get("GOOGLE_SA_KEY") || "")
-      if (!email || !key.includes("PRIVATE KEY")) throw new Error("GOOGLE_SA_EMAIL / GOOGLE_SA_KEY missing or not a private key")
+      if (!email) throw new Error("GOOGLE_SA_EMAIL missing")
+      if (!key.includes("PRIVATE KEY")) throw new Error(pemDiag(Netlify.env.get("GOOGLE_SA_KEY") || ""))
       const now = Math.floor(Date.now() / 1000), b64 = (o: any) => Buffer.from(JSON.stringify(o)).toString("base64url")
       const u = b64({ alg: "RS256", typ: "JWT" }) + "." + b64({ iss: email, scope: "https://www.googleapis.com/auth/drive.readonly", aud: "https://oauth2.googleapis.com/token", iat: now, exp: now + 3600 })
       const sig = createSign("RSA-SHA256").update(u).sign(key).toString("base64url")

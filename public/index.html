@@ -107,11 +107,11 @@ details[open] summary{margin-bottom:8px}
 @keyframes sh{to{background-position:-150% 0}}
 .big{position:fixed;inset:0;background:rgba(0,10,30,.88);display:none;place-items:center;z-index:50;cursor:zoom-out;padding:24px}.big.on{display:grid}.big img{max-width:min(1280px,96vw);max-height:90vh;border-radius:10px}
 /* AI edit chat */
-.chatdlg{border:0;padding:0;border-radius:16px;width:min(1180px,96vw);max-height:92vh;background:var(--card);color:var(--ink);box-shadow:0 30px 80px rgba(0,10,30,.5)}
+.chatdlg{border:1px solid var(--line);padding:0;border-radius:16px;width:min(1180px,96vw);max-height:92vh;background:var(--card);color:var(--ink);box-shadow:0 30px 80px rgba(0,10,30,.5)}
 .chatdlg::backdrop{background:rgba(0,10,30,.7)}
 .chatwrap{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);min-height:min(640px,88vh)}
 @media(max-width:900px){.chatwrap{grid-template-columns:minmax(0,1fr)}}
-.chatprev{background:#000A22;padding:18px;display:grid;align-content:center;gap:10px;position:relative}
+.chatprev{background:linear-gradient(135deg,#001A4D,#000A22);padding:18px;display:grid;align-content:center;gap:10px;position:relative}
 .chatprev canvas{width:100%;aspect-ratio:16/9;border-radius:10px;display:block}
 .chatprev .busyover{position:absolute;inset:18px;display:none;place-items:center;font:700 16px Sora,sans-serif;color:#fff;background:rgba(0,26,77,.55);border-radius:10px}
 .chatprev.busy .busyover{display:grid}
@@ -454,7 +454,7 @@ async function stash(d){if(!d||d.length<60000)return d;const r=await fetch('/api
 // ---------- ✦ AI edit: chat with Claude about one option ----------
 let chatIdx=-1,chatFiles=[],chatBusy=false;
 function drawChat(){if(chatIdx<0||!concepts[chatIdx])return;draw($('chatcv'),concepts[chatIdx]);$('chatprev').classList.toggle('busy',!!concepts[chatIdx].busy)}
-function chatLog(){const c=concepts[chatIdx];$('chatlog').innerHTML=(c.chat||[]).map(m=>`<div class="msg ${m.r}">${esc(m.t)}${(m.imgs||[]).map(u=>`<img src="${u}" alt="">`).join('')}</div>`).join('')||'<div class="msg s">Ask Claude for any change: new headline, different background, brighter look, use a reference image… Claude decides what to change and directs the image model.</div>';$('chatlog').scrollTop=1e9}
+function chatLog(){if(chatIdx<0||!concepts[chatIdx])return;const c=concepts[chatIdx];$('chatlog').innerHTML=(c.chat||[]).map(m=>`<div class="msg ${m.r}">${esc(m.t)}${(m.imgs||[]).map(u=>`<img src="${u}" alt="">`).join('')}</div>`).join('')||'<div class="msg s">Ask Claude for any change: new headline, different background, brighter look, use a reference image… Claude decides what to change and directs the image model.</div>';$('chatlog').scrollTop=1e9}
 function chatAtts(){$('chatatts').innerHTML=chatFiles.map((f,k)=>`<span>${esc(f.name)}<b data-k="${k}" title="Remove">✕</b></span>`).join('')}
 function openChat(i){chatIdx=i;chatFiles=[];chatAtts();const c=concepts[i];$('chattitle').textContent=`✦ AI edit — option ${i+1}`;chatLog();$('chat').showModal();drawChat();setTimeout(()=>$('chatmsg').focus(),50)}
 $('chatclose').onclick=()=>$('chat').close();
@@ -494,11 +494,11 @@ Leave update fields empty ("") that should not change.`;
     c.chat.pop();const u=j.update||{};
     for(const k of ['keyword','phrase','quote'])if(typeof u[k]==='string'&&u[k].trim())c[k]=k==='quote'?u[k].trim():u[k].trim().toUpperCase();
     if(u.layout&&LAYOUTS[u.layout])c.layout=u.layout;if(u.accent&&ACC[u.accent])c.accent=u.accent;
-    c.chat.push({r:'a',t:j.reply||q.text||'Done.'});render();drawChat();chatLog();saveRun();
-    if(j.rerender){if(j.scene)c.scene=String(j.scene);c.chat.push({r:'s',t:'Rendering the new AI image (about a minute)…'});chatLog();
+    c.chat.push({r:'a',t:j.reply||q.text||'Done.'});render();if(chatIdx===i){drawChat();chatLog()}saveRun();
+    if(j.rerender){if(j.scene)c.scene=String(j.scene);c.chat.push({r:'s',t:'Rendering the new AI image (about a minute)…'});if(chatIdx===i)chatLog();
       const refs=[];if(j.useRefs)for(const f of files.filter(f=>f.img))refs.push(await stash(f.data));
       const res=await aiRenderIdx(i,String(j.direction||''),refs);c.chat.pop();c.chat.push({r:'s',t:res&&!res.error?`New image ready (${res.model}).`:'The AI render failed: '+(res&&res.error||'unknown')});if(chatIdx===i){chatLog();drawChat()}}
-  }catch(e){if(c.chat[c.chat.length-1]?.r==='s')c.chat.pop();c.chat.push({r:'s',t:'Something went wrong: '+(e.message||e)});chatLog()}
+  }catch(e){if(c.chat[c.chat.length-1]?.r==='s')c.chat.pop();c.chat.push({r:'s',t:'Something went wrong: '+(e.message||e)});if(chatIdx===i)chatLog()}
   finally{chatBusy=false;$('chatsend').disabled=false}}
 
 // ---------- ▶ Add to video (YouTube) ----------

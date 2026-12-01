@@ -10,6 +10,7 @@
 import type { Config } from "@netlify/functions"
 import { createSign } from "node:crypto"
 import { userFrom, unauthorized } from "../lib/auth.mts"
+import { pemKey, pemDiag } from "../lib/pem.mts"
 
 const IMG = /\.(png|jpe?g|webp|heic|heif|gif)(\?|$)/i
 const norm = (s: any) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9@. ]+/g, " ").replace(/\s+/g, " ").trim()
@@ -43,13 +44,6 @@ function guestsIn(sub: any, form: string): Omit<Cand, "score" | "why">[] {
   return out
 }
 
-function pemKey(raw: string) {
-  let k = String(raw || "").trim().replace(/^"|"$/g, "").replace(/\\n/g, "\n")
-  const m = k.match(/-----BEGIN ([A-Z ]*PRIVATE KEY)-----([\s\S]*?)-----END [A-Z ]*PRIVATE KEY-----/)
-  if (!m) return k
-  const body = m[2].replace(/[^A-Za-z0-9+/=]/g, "")
-  return `-----BEGIN ${m[1]}-----\n${body.match(/.{1,64}/g)!.join("\n")}\n-----END ${m[1]}-----\n`
-}
 // ---------------- Google Drive (service account) ----------------
 async function googleToken(): Promise<string | null> {
   const email = Netlify.env.get("GOOGLE_SA_EMAIL"), key = pemKey(Netlify.env.get("GOOGLE_SA_KEY") || "")

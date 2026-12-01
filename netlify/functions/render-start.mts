@@ -52,7 +52,8 @@ export default async (req: Request) => {
   // 2) Google Gemini image ("Nano Banana")
   if (process.env.GEMINI_API_KEY) {
     try {
-      const base = (process.env.GOOGLE_GEMINI_BASE_URL || "https://generativelanguage.googleapis.com").replace(/\/$/, "")
+      // a real Google key (AIza…) goes straight to Google, so it never spends Netlify AI Gateway credits
+      const base = (/^AIza/.test(String(process.env.GEMINI_API_KEY)) ? "https://generativelanguage.googleapis.com" : (process.env.GOOGLE_GEMINI_BASE_URL || "https://generativelanguage.googleapis.com")).replace(/\/$/, "")
       const models = [Netlify.env.get("GEMINI_IMAGE_MODEL"), "gemini-nano-banana-2.1", "gemini-3.1-flash-image", "gemini-3-pro-image", "gemini-3.1-flash-image-preview", "gemini-2.5-flash-image"].filter(Boolean) as string[]
       const parts: any[] = []
       if (m) parts.push({ inline_data: { mime_type: m[1], data: m[2] } })
