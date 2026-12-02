@@ -305,7 +305,7 @@ function renderExtras(){try{epView()}catch(_){}$('extras').innerHTML=extras.map(
 async function setExtraPhoto(k,img,url,src){const g=extras[k];if(!g)return;g.photo=img;g.url=url;g.src=src;const p=await prepPhoto(img);g.box=p.box;g.cut=p.cut;renderExtras();redraw();saveRun();
   studioPortrait(img).then(q=>{if(!q||g.photo!==img)return;g.photo=q.photo;g.url=q.photo.src;g.cut=q.cut;g.box=boxFromCut(q.cut.box);renderExtras();redraw();saveRun()})}
 async function findExtraPhoto(k){const g=extras[k];if(!g||!g.name.trim())return false;g.busy=true;renderExtras();
-  for(const src of ['drive','fillout']){try{const q=new URLSearchParams({name:g.name.trim(),company:g.company||$('co').value,title:$('title').value,desc:$('desc').value.slice(0,1200),source:src});
+  for(const src of ['drive','fillout']){try{const q=new URLSearchParams({name:g.name.trim(),company:g.company||'',title:$('title').value,desc:$('desc').value.slice(0,1200),source:src});
     const pr=await fetch('/api/guest-photo?'+q);const pj=await pr.json();if(pr.ok&&pj.dataUrl){const img=await imgFrom(pj.dataUrl);g.busy=false;await setExtraPhoto(k,img,pj.dataUrl,(src==='drive'?'Google Drive':'Fillout')+' · '+(pj.matchedName||''));status(`Guest ${k+2}: photo found in ${src==='drive'?'Google Drive':'Fillout'}.`);return true}}catch(e){}}
   g.busy=false;renderExtras();status(`Guest ${k+2}: no photo found — upload one.`);return false}
 let xUp=-1;
