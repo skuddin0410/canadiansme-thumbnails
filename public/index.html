@@ -12,7 +12,7 @@
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "IBM Plex Sans",sans-serif;overflow-x:clip}
 h1,h2,h3,.disp{font-family:Sora,sans-serif}
 /* top band */
-.top{background:linear-gradient(120deg,#001A4D 0%,#002364 55%,#004FB8 100%);color:#fff;padding:18px max(4vw,16px) 26px;position:relative;overflow:hidden}
+.top{background:linear-gradient(120deg,#001A4D 0%,#002364 55%,#004FB8 100%);color:#fff;padding:18px max(4vw,16px) 26px;position:relative;overflow:hidden;overflow:clip}
 .top:after{content:"";position:absolute;right:-120px;top:-160px;width:520px;height:520px;border-radius:50%;background:radial-gradient(circle,rgba(34,143,207,.35),rgba(34,143,207,0) 65%);pointer-events:none}
 .brandrow{display:flex;align-items:center;gap:16px;flex-wrap:wrap;position:relative;z-index:1}
 .brandrow img{height:44px;width:auto}
@@ -87,9 +87,15 @@ details[open] summary{margin-bottom:8px}
 .proof.pick{outline:3px solid var(--sig);outline-offset:-1px}
 .cvwrap{position:relative}
 .proof canvas{width:100%;aspect-ratio:16/9;display:block;background:#001A4D;cursor:zoom-in}
-.chip{position:absolute;left:10px;bottom:10px;font:700 11px Sora,sans-serif;letter-spacing:.04em;background:rgba(0,26,77,.78);color:#fff;border-radius:999px;padding:4px 10px;backdrop-filter:blur(4px)}
+.chip{display:none;position:absolute;left:10px;bottom:10px;font:700 11px Sora,sans-serif;letter-spacing:.04em;background:rgba(0,26,77,.78);color:#fff;border-radius:999px;padding:4px 10px;backdrop-filter:blur(4px)}
 .chip.ai{left:auto;right:10px;background:rgba(246,170,50,.95);color:#14181D}
-.proof.busy .cvwrap:after{content:"Enhancing with AI…";position:absolute;inset:0;display:grid;place-items:center;font:700 16px Sora,sans-serif;color:#fff;background:rgba(0,26,77,.55);backdrop-filter:blur(2px)}
+.proof.busy .cvwrap:after{content:attr(data-stage);padding:0 24px;text-align:center;position:absolute;inset:0;display:grid;place-items:center;font:700 16px Sora,sans-serif;color:#fff;background:rgba(0,26,77,.55);backdrop-filter:blur(2px)}
+.lbl{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font:700 12px Sora,sans-serif;letter-spacing:.04em;color:var(--mute);margin:0}
+.lbl .tag{background:#F6AA32;color:#14181D;border-radius:999px;padding:2px 9px;font-size:11px}
+.lbl .qa{font:500 12px "IBM Plex Sans",sans-serif;letter-spacing:0;color:var(--mute)}
+.aiinfo{font-size:13px;color:var(--mute);border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--soft)}
+.aiinfo summary{font-weight:600;color:var(--ink)}
+.aiinfo ul{margin:6px 0 0;padding-left:18px}.aiinfo b{color:var(--ink)}
 .meta{padding:12px 14px 14px;display:grid;gap:10px}
 .meta .row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .meta label{font-size:11px}
@@ -151,7 +157,7 @@ details[open] summary{margin-bottom:8px}
       <select id="count" class="cnt" aria-label="How many options"><option value="4">4 options</option><option value="5">5 options</option><option value="6">6 options</option><option value="8" selected>8 options</option></select>
       <button class="go" id="gen" type="button">Generate</button>
     </div>
-    <ol class="steps" id="steps"><li data-s="video"><i>1</i>Read video</li><li data-s="guest"><i>2</i>Find guest</li><li data-s="photo"><i>3</i>Fillout headshot</li><li data-s="hooks"><i>4</i>Write hooks</li><li data-s="design"><i>5</i>Design</li></ol>
+    <ol class="steps" id="steps"><li data-s="video"><i>1</i>Read video</li><li data-s="guest"><i>2</i>Find guest</li><li data-s="photo"><i>3</i>Headshot</li><li data-s="hooks"><i>4</i>Write hooks</li><li data-s="design"><i>5</i>Design</li></ol>
     <div class="status" id="status" role="status"></div>
   </div>
 </header>
@@ -201,8 +207,11 @@ details[open] summary{margin-bottom:8px}
 // On Netlify there is no claude.ai runtime: talk to our own /api functions instead.
 if(!window.claude){
   const toData=b=>new Promise(async(ok)=>{try{const bm=await createImageBitmap(b);const k=Math.min(1,1200/Math.max(bm.width,bm.height));const c=document.createElement('canvas');c.width=Math.round(bm.width*k);c.height=Math.round(bm.height*k);c.getContext('2d').drawImage(bm,0,0,c.width,c.height);ok(c.toDataURL('image/jpeg',.9))}catch(e){ok(null)}});
+  const bigAny=async d=>{const r=await fetch('/api/stash',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({data:d})});const j=await r.json().catch(()=>({}));if(!j.key)throw new Error(j.error||'Upload failed');return j.key};
   const big=async d=>{if(!d||d.length<60000||d.startsWith('blob:'))return d;const r=await fetch('/api/stash',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({data:d})});const j=await r.json().catch(()=>({}));if(!j.key)throw new Error(j.error||'Upload failed');return j.key};
-  const call=async(prompt,opts={})=>{const images=[];for(const b of (opts.images||[]))images.push(await big(typeof b==='string'?b:await toData(b)));
+  const call=async(prompt,opts={})=>{const raw=[];for(const b of (opts.images||[]))raw.push(typeof b==='string'?b:await toData(b));
+    const total=raw.reduce((a,d)=>a+(d?d.length:0),0)+(opts.files||[]).reduce((a,f)=>a+String(f.data||'').length,0);
+    const images=[];for(const d of raw)images.push(total>150000&&d&&!d.startsWith('blob:')?await bigAny(d):await big(d));
     const id=(crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2));
     const r=await fetch('/api/claude-bg',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id,prompt,images:images.filter(Boolean),files:opts.files||[],web:!!opts.web})});
     if(r.status===401){showLogin();throw new Error('Please sign in again.')}
@@ -247,6 +256,12 @@ function cutout(img){
   for(let i=0;i<W2;i++)seed(i);for(let j=0;j<H2;j++){seed(j*W2);seed(j*W2+W2-1)}
   while(st.length){const k=st.pop();const xx=k%W2,yy=(k/W2)|0;const nb=[xx>0?k-1:-1,xx<W2-1?k+1:-1,yy>0?k-W2:-1,yy<H2-1?k+W2:-1];
     for(const q of nb){if(q<0||bg[q])continue;if(step(k,q)<20*20&&far(q)<120*120){bg[q]=1;st.push(q)}}}
+  // enclosed background pockets near the head (e.g. wall showing between glasses arm, ear and hair) are not reached by the edge fill
+  {let fx0=W2,fy0=H2,fx1=0,fy1=0;for(let k=0;k<N;k++)if(!bg[k]){const xx=k%W2,yy=(k/W2)|0;if(xx<fx0)fx0=xx;if(xx>fx1)fx1=xx;if(yy<fy0)fy0=yy;if(yy>fy1)fy1=yy}
+   const headY=fy0+(fy1-fy0)*.55,seen=new Uint8Array(N),near=k=>far(k)<60*60;
+   for(let k0=0;k0<N;k0++){if(bg[k0]||seen[k0]||!near(k0)||((k0/W2)|0)>headY)continue;const comp=[k0];seen[k0]=1;let sy=0;
+     for(let t=0;t<comp.length;t++){const k=comp[t];sy+=(k/W2)|0;const xx=k%W2,yy=(k/W2)|0;for(const q of [xx>0?k-1:-1,xx<W2-1?k+1:-1,yy>0?k-W2:-1,yy<H2-1?k+W2:-1])if(q>=0&&!bg[q]&&!seen[q]&&near(q)){seen[q]=1;comp.push(q)}}
+     if(comp.length>12&&comp.length<N*.012&&sy/comp.length<headY)for(const k of comp)bg[k]=1}}
   // keep only the largest foreground blob (drops stray specks)
   const lab=new Int32Array(N);let best=0,bestN=0,id=0;
   for(let k0=0;k0<N;k0++){if(bg[k0]||lab[k0])continue;id++;let cnt=0;const s2=[k0];lab[k0]=id;while(s2.length){const k=s2.pop();cnt++;const xx=k%W2,yy=(k/W2)|0;for(const q of [xx>0?k-1:-1,xx<W2-1?k+1:-1,yy>0?k-W2:-1,yy<H2-1?k+W2:-1]){if(q>=0&&!bg[q]&&!lab[q]){lab[q]=id;s2.push(q)}}}if(cnt>bestN){bestN=cnt;best=id}}
@@ -342,13 +357,13 @@ async function doFill(){
   if(!r.ok){status(v.error||'Could not read that video.');return false}
   $('title').value=v.title||'';$('desc').value=v.description||'';$('guest').value='';$('co').value='';filledFor=url;
   // new episode: forget the previous guest's photo; an upload choice falls back to Fillout
-  photo=null;cut=null;photoBox=null;photoManual=false;markSrc();$('prev').hidden=true;$('dropTxt').hidden=false;$('gpick').hidden=true;$('srcinfo').innerHTML='<span>Upload is used by default — drop or choose the guest photo. You can also take it from Google Drive or Fillout.</span>';
+  photo=null;cut=null;photoBox=null;photoManual=false;markSrc();$('prev').hidden=true;$('dropTxt').hidden=false;$('gpick').hidden=true;$('srcinfo').innerHTML='<span>Upload the guest photo — or we look in Google Drive, then Fillout, automatically.</span>';
   if(v.partial){$('det').open=true;$('more').open=true}
   epView();step('guest');status('Finding the guest…');
   try{const g=await sample.json(`From this podcast episode, return ONLY JSON {"guest":"full name of the guest (not the host)","company":"guest's company"}.\nTitle: ${v.title}\nDescription: ${String(v.description).slice(0,3000)}`,{modelTier:'quick'});
     if(g){$('guest').value=g.guest||'';$('co').value=g.company||''}}catch(e){}
   epView();
-  if($('guest').value&&!photoManual&&photoSource!=='upload')await findPhoto(photoSource);
+  if($('guest').value&&!photoManual){if(photoSource==='upload'){if(!(await findPhoto('drive')))await findPhoto('fillout')}else await findPhoto(photoSource)}
   return true;
 }
 let photoManual=false,photoSource='upload';
@@ -359,7 +374,7 @@ async function findPhoto(src){
   step('photo');status(`Looking for ${g}'s headshot in ${SRCNAME[src]}…`);document.querySelectorAll('#psrc button').forEach(b=>b.disabled=true);
   try{const q=new URLSearchParams({name:g,company:$('co').value,title:$('title').value,desc:$('desc').value.slice(0,1200),source:src});
     const pr=await fetch('/api/guest-photo?'+q);const pj=await pr.json();pj.source=src;showPick(pj);
-    if(pr.ok&&pj.dataUrl){await usePhoto(pj.dataUrl,pj.filename);srcInfo(pj);status(`Headshot found in ${SRCNAME[src]}: ${pj.matchedName}.`);return true}
+    if(pr.ok&&pj.dataUrl){await usePhoto(pj.dataUrl,pj.filename);photoSource=src;markSrc();srcInfo(pj);status(`Headshot found in ${SRCNAME[src]}: ${pj.matchedName}.`);return true}
     status((pj.error||'No photo found.')+(pj.candidates&&pj.candidates.length?' Pick one from the list, or try another source.':''));return false}
   catch(e){status('Photo lookup failed — try another source or upload one.');return false}
   finally{document.querySelectorAll('#psrc button').forEach(b=>b.disabled=false)}}
@@ -380,9 +395,10 @@ $('gen').onclick=async e=>{
   e.preventDefault();$('gen').disabled=true;const ok=await autoFill();$('gen').disabled=false;if(!ok)return;if(!$('title').value.trim()&&!$('desc').value.trim()){status('Paste the YouTube link first.');$('yt').focus();return}if(!photo){status('Add the guest photo — upload it, or take it from Google Drive or Fillout.');return}
   if(!(await fontsReady)){status('Brand fonts did not load — reload the page.');return}
   $('gen').disabled=true;step('hooks');status(sample?'Claude is reading the episode and writing the hooks…':'Building options…');
-  const n=+$('count').value;skeletons(n);runId=newId();concepts=(await makeConcepts(n)).slice(0,n).map((c,i)=>({layout:LAYOUTS[c.layout]?c.layout:ORDER[i],keyword:String(c.keyword||'').toUpperCase(),phrase:String(c.phrase||'').toUpperCase(),quote:String(c.quote||''),motif:MOTIFS.includes(c.motif)?c.motif:MOTIFS[i],accent:ACC[c.accent]?c.accent:'Technology',why:String(c.why||''),scene:String(c.scene||''),ai:null}));
+  const n=+$('count').value;skeletons(n);runId=vidKey()||newId();concepts=(await makeConcepts(n)).slice(0,n).map((c,i)=>({layout:LAYOUTS[c.layout]?c.layout:ORDER[i],keyword:String(c.keyword||'').toUpperCase(),phrase:String(c.phrase||'').toUpperCase(),quote:String(c.quote||''),motif:MOTIFS.includes(c.motif)?c.motif:MOTIFS[i],accent:ACC[c.accent]?c.accent:'Technology',why:String(c.why||''),scene:String(c.scene||''),ai:null}));
   picked=-1;step('design');
   render();step('design',true);$('gen').disabled=false;saveRun();
+  if(window.__HOSTED){qaDesigns();return}
   status(window.__HOSTED?'Done — saved to Recents. Click ✦ Enhance on the ones you like (2–4 minutes each: ChatGPT plans it, the AI renders, Claude checks it), or ✦ AI edit to refine.':'Done — saved to Recents.');
 };
 
@@ -403,31 +419,83 @@ The first attached image is the guest. The other ${nrefs} attached image(s) are 
 function cardOf(i){return document.querySelector(`.proof[data-i="${i}"]`)}
 function setBusy(i,on){const c=concepts[i];if(c)c.busy=on;const el=cardOf(i);el&&el.classList.toggle('busy',on);if(chatIdx===i)$('chatprev').classList.toggle('busy',on)}
 function designForAI(i){const cv=cardOf(i)&&cardOf(i).querySelector('canvas');if(!cv)return null;try{const k=Math.min(1,1280/cv.width);const t=document.createElement('canvas');t.width=Math.round(cv.width*k);t.height=Math.round(cv.height*k);t.getContext('2d').drawImage(cv,0,0,t.width,t.height);return t.toDataURL('image/jpeg',.82)}catch(e){return null}}
-async function aiRenderIdx(i,extra,refs){const c=concepts[i];if(!c||!photo)return false;const design=designForAI(i);setBusy(i,true);
-  const id=newId();let lastStage='';
-  try{const r=await fetch('/api/render',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id,prompt:aiPrompt(c,extra,(refs||[]).length),photo:await stash(photoForAI()),design:await stash(design),title:$('title').value,refs:refs||[]})});
-    if(r.status===401){showLogin();throw new Error('Please sign in again.')}
-    if(r.status!==202&&!r.ok)throw new Error('Could not start the render ('+r.status+')');
-    // ChatGPT plans -> image model renders -> Claude reviews (and fixes once): allow up to ~12 minutes
-    await new Promise(z=>setTimeout(z,15000));for(let t=0;t<115;t++){await new Promise(z=>setTimeout(z,6000));const q=await (await fetch('/api/render-result?id='+id)).json();
-      if(q.status==='pending'&&q.stage&&q.stage!==lastStage){lastStage=q.stage;status(`Option ${i+1}: ${q.stage}`)}
-      if(q.status==='done'){const img=await imgFrom(q.image);if(concepts[i]!==c)return false;c.ai=img;c.aiErr='';c.model=q.model;c.aiReview=q.review||null;c.aiDirector=q.director||null;c.aiNote=q.note||'';setBusy(i,false);render();if(chatIdx===i)drawChat();saveRun();return q}
-      if(q.status==='error')throw new Error(q.error)}
-    throw new Error('The render took too long.')}
-  catch(e){c.aiErr=String(e.message||e);setBusy(i,false);render();return {error:c.aiErr}}}
+function aiInfo(c){const d=c.aiDirector,r=c.aiReview;
+  const head=`✦ ${d?esc(d.by)+' planned it':'AI render'} · ${r?(r.error?'Claude check failed — '+esc(r.error.slice(0,80)):r.pass?'Claude check: ✓ passed'+(r.score?' ('+r.score+'/10)':''):'Claude check: '+(r.fixed?'fixed and re-rendered':'issues remain')+(r.score?' ('+r.score+'/10)':'')):'not checked'}`;
+  const li=a=>a&&a.length?'<ul>'+a.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>':'';
+  return `<details class="aiinfo"><summary>${head}</summary>${d?`<p><b>Issues ChatGPT saw</b></p>${li(d.issues)}<p><b>Ideas</b></p>${li(d.ideas)}${d.direction?`<p><b>Direction given to the image model</b><br>${esc(d.direction)}</p>`:''}`:''}${r&&!r.error?`<p><b>Claude's check of the final thumbnail</b></p>${li(r.issues&&r.issues.length?r.issues:['No problems found'])}${r.history?`<p>${esc(r.history)}</p>`:''}`:''}</details>`}
+function setStage(i,t){const c=concepts[i];if(!c)return;c.stage=t;const w=cardOf(i)&&cardOf(i).querySelector('.cvwrap');if(w)w.dataset.stage=t;status(`Option ${i+1}: ${t}`)}
+async function renderJob(i,c,extra,refs,direction){const design=designForAI(i);const id=newId();let last='';
+  const r=await fetch('/api/render',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id,prompt:aiPrompt(c,extra,(refs||[]).length),photo:await stash(photoForAI()),design:direction?'':await stash(design),direction:direction||'',title:$('title').value,refs:refs||[]})});
+  if(r.status===401){showLogin();throw new Error('Please sign in again.')}
+  if(r.status!==202&&!r.ok)throw new Error('Could not start the render ('+r.status+')');
+  await new Promise(z=>setTimeout(z,12000));
+  for(let t=0;t<110;t++){await new Promise(z=>setTimeout(z,6000));const q=await (await fetch('/api/render-result?id='+id)).json();
+    if(q.status==='pending'&&q.stage&&q.stage!==last){last=q.stage;setStage(i,q.stage)}
+    if(q.status==='done')return q;if(q.status==='error')throw new Error(q.error)}
+  throw new Error('The render took too long.')}
+function smallJpeg(c,w){const cv=document.createElement('canvas');cv.width=W;cv.height=H;draw(cv,c);const t=document.createElement('canvas');t.width=w;t.height=Math.round(w*H/W);t.getContext('2d').drawImage(cv,0,0,t.width,t.height);return t.toDataURL('image/jpeg',.82)}
+async function reviewFinal(c){ // Claude looks at the FINAL thumbnail (our headline + logo on top), small JPEG so it always fits
+  const guest=photoForAI();const q=await window.__askClaude(`You are the strict senior designer signing off a CanadianSME Small Business Podcast YouTube thumbnail before it goes live.
+Image 1 is the FINAL thumbnail: an AI-painted background with the guest, plus our own headline and logo drawn on top by the app.${guest?' Image 2 is the real guest photo.':''}
+Brand rules: logo top-left on its flat navy plate with clear space; headline in Sora on a flat Ink plate + an amber band; no Brand Red anywhere except the logo roundel; premium, editorial, real — not cartoonish.
+HARD FAIL (pass=false) if ANY of these is true:
+1. Any object, glow, person or busy detail touches or sits right next to the logo plate in the top-left corner.
+2. Any busy or bright object sits behind or right around the headline plates, or the plates cover the guest's face.
+3. Any stray AI text, letters, numbers, fake writing, signs or logos in the painted scene.
+4. The guest doesn't look like the real photo, or has a distorted face, eyes, teeth, glasses, ears, hands or extra limbs; or a cut-out halo/patch.
+5. Red/garish colours in the scene, or a cheap/stock/cartoon look; or the scene has nothing to do with the episode: ${$('title').value}.
+Be picky — say exactly what and where. The image model can only repaint the background and the guest; it cannot change our headline or logo.
+Return ONLY JSON: {"pass":true|false,"score":1-10,"issues":["short, specific issue with location"],"fix":"precise instructions for the image model to fix every issue (empty if pass)"}`,{images:[smallJpeg(c,1024),guest].filter(Boolean)});
+  if(!q||!q.json)throw new Error('Claude returned no verdict');return q.json}
+async function aiRenderIdx(i,extra,refs){const c=concepts[i];if(!c||!photo)return false;setBusy(i,true);setStage(i,'ChatGPT is reviewing the design and planning improvements…');
+  try{
+    const q=await renderJob(i,c,extra,refs,'');if(concepts[i]!==c)return false;
+    let img=await imgFrom(q.image);c.ai=img;c.aiErr='';c.model=q.model;c.aiDirector=q.director||null;c.aiNote=q.note||'';c.direction=q.direction||'';
+    setStage(i,'Claude is checking the final thumbnail…');
+    let rv=null;try{rv=await reviewFinal(c)}catch(e){c.aiReview={error:String(e.message||e)}}
+    if(rv){c.aiReview={pass:!!rv.pass,score:rv.score??null,issues:(rv.issues||[]).slice(0,6)};
+      if(!rv.pass&&rv.fix){setStage(i,'Fixing what Claude found and re-rendering…');
+        try{const q2=await renderJob(i,c,(extra?extra+' ':'')+'MUST FIX from the review: '+rv.fix,refs,c.direction||'x');const img2=await imgFrom(q2.image);const prev=c.ai;c.ai=img2;
+          setStage(i,'Claude is checking the corrected version…');let rv2=null;try{rv2=await reviewFinal(c)}catch(_){}
+          if(rv2&&(rv2.pass||Number(rv2.score||0)>=Number(rv.score||0))){c.model=q2.model;c.aiReview={pass:!!rv2.pass,score:rv2.score??null,issues:(rv2.issues||[]).slice(0,6),fixed:true,history:'First version: '+(rv.issues||[]).slice(0,3).join('; ')}}
+          else{c.ai=prev;c.aiReview.history='A corrected version was tried but was not better, so the first one is kept.'}}
+        catch(e){c.aiReview.history='The fix render failed: '+String(e.message||e).slice(0,120)}}}
+    c.stage='';setBusy(i,false);render();if(chatIdx===i)drawChat();saveRun();return {model:c.model,review:c.aiReview}}
+  catch(e){c.aiErr=String(e.message||e);c.stage='';setBusy(i,false);render();return {error:c.aiErr}}}
+// Claude looks at all the plain designs once, fixes what it can (wording, layout, visual) and notes the rest
+async function qaDesigns(){const n=concepts.length;status(`Claude is checking all ${n} designs and fixing issues…`);$('reshead').textContent=`${n} options — Claude is checking them…`;
+  try{const imgs=concepts.map(c=>smallJpeg(c,560));
+    const q=await window.__askClaude(`You are the senior designer at CanadianSME checking ${n} YouTube thumbnail drafts for the Small Business Podcast before the team sees them. Image k is option k (1-based).
+Episode: ${$('title').value} · Guest: ${$('guest').value} (${$('co').value})
+Current options (JSON): ${JSON.stringify(concepts.map((c,k)=>({option:k+1,layout:c.layout,keyword:c.keyword,phrase:c.phrase,quote:c.quote,motif:c.motif,accent:c.accent})))}
+Allowed layouts: ${JSON.stringify(ORDER)}. Allowed motifs: ${JSON.stringify(MOTIFS)}. Allowed accents: ${JSON.stringify(Object.keys(ACC))}.
+Brand voice: plainspoken, specific, honest; no hype ("ecosystem", "game-changing", "revolutionize", "unlock"), say SME, no emoji, never invent numbers. Line 1 max 16 characters, line 2 max 18.
+Look at every image like a picky designer: text cramped, cut off, touching an edge or overlapping something; text hard to read; awkward line breaks; the guest's face covered or cropped badly; an arrow or graphic pointing at the face; a visual that doesn't fit the topic; two options saying the same thing; weak or vague hooks.
+For each option, return only the changes that fix a real problem (leave fields out if fine).
+Return ONLY JSON: {"options":[{"option":1,"ok":true,"issues":["short issue"],"keyword":"","phrase":"","quote":"","layout":"","motif":"","accent":""}]}`,{images:imgs});
+    const list=(q.json&&q.json.options)||[];let fixed=0;
+    for(const o of list){const c=concepts[(o.option|0)-1];if(!c)continue;let ch=false;
+      for(const k of ['keyword','phrase'])if(typeof o[k]==='string'&&o[k].trim()&&o[k].trim().toUpperCase()!==c[k]){c[k]=o[k].trim().toUpperCase();ch=true}
+      if(typeof o.quote==='string'&&o.quote.trim()&&o.quote.trim()!==c.quote){c.quote=o.quote.trim();ch=true}
+      if(o.layout&&LAYOUTS[o.layout]&&o.layout!==c.layout){c.layout=o.layout;ch=true}
+      if(o.motif&&MOTIFS.includes(o.motif)&&o.motif!==c.motif){c.motif=o.motif;ch=true}
+      if(o.accent&&ACC[o.accent]&&o.accent!==c.accent){c.accent=o.accent;ch=true}
+      if(ch)fixed++;c.qa={ok:!ch&&o.ok!==false,issues:(o.issues||[]).slice(0,3)}}
+    render();saveRun();status(`Claude checked all ${n} designs${fixed?` and fixed ${fixed}`:' — no fixes needed'}. Click ✦ Enhance on the ones you like (ChatGPT plans it, the AI renders, Claude checks the final), or ✦ AI edit to refine.`)}
+  catch(e){render();status('Designs ready (Claude\'s design check could not run: '+(e.message||e)+'). Click ✦ Enhance on the ones you like.')}}
 async function autoEnhance(){const res=await Promise.all(concepts.map((c,i)=>aiRenderIdx(i)));
   const ok=res.filter(r=>r&&!r.error).length,bad=res.filter(r=>r&&r.error);
   const m=res.find(r=>r&&r.model);status(ok?`Enhanced ${ok} of ${concepts.length} options with AI${m?' ('+m.model+')':''}. Open ✦ AI edit on any option to refine it.`+(m&&m.note?' Note: '+m.note:''):'AI enhancement failed: '+(bad[0]?bad[0].error:'unknown')+' — the brand designs are shown instead.')}
 function render(){
   $('reshead').textContent=concepts.length?`${concepts.length} options${$('guest').value?' — '+$('guest').value:''}`:'Your options';
-  $('proofs').innerHTML=concepts.map((c,i)=>`<article class="proof${i===picked?' pick':''}${c.busy?' busy':''}" data-i="${i}"><div class="cvwrap"><canvas width="${W}" height="${H}" aria-label="Thumbnail option ${i+1}"></canvas><span class="chip">${i+1} · ${esc(LAYOUTS[c.layout]||'')}</span>${c.ai?'<span class="chip ai">AI enhanced</span>':''}</div>
-  <div class="meta"><p class="why">${esc(c.why)}</p>
+  $('proofs').innerHTML=concepts.map((c,i)=>`<article class="proof${i===picked?' pick':''}${c.busy?' busy':''}" data-i="${i}"><div class="cvwrap" data-stage="${esc(c.stage||'Enhancing with AI…')}"><canvas width="${W}" height="${H}" aria-label="Thumbnail option ${i+1}"></canvas></div>
+  <div class="meta"><p class="lbl">${i+1} · ${esc(LAYOUTS[c.layout]||'').toUpperCase()}${c.ai?'<span class="tag">AI ENHANCED</span>':''}${c.qa?`<span class="qa">${c.qa.ok?'✓ Claude checked the design':'Claude fixed: '+esc((c.qa.issues||[]).slice(0,2).join('; '))}</span>`:''}</p><p class="why">${esc(c.why)}</p>
   <div class="row"><label>${c.layout==='quote'?'(not shown)':'Line 1 · white'}<input data-k="keyword" value="${esc(c.keyword)}"></label>
   <label>${c.layout==='quote'?'Name line':'Line 2 · amber'}<input data-k="phrase" value="${esc(c.phrase)}"></label></div>
   ${c.layout==='quote'?`<label>Quote<input data-k="quote" value="${esc(c.quote)}"></label>`:''}
   <details><summary>Visual &amp; colour</summary><div class="row"><label>Visual<select data-k="motif">${MOTIFS.map(m=>`<option${m===c.motif?' selected':''}>${m}</option>`).join('')}</select></label>
   <label>Topic colour<select data-k="accent">${Object.keys(ACC).map(a=>`<option${a===c.accent?' selected':''}>${a}</option>`).join('')}</select></label></div></details>
-  ${c.aiErr?`<p class="why" style="color:#B3261E">AI enhance failed: ${esc(c.aiErr.slice(0,160))}</p>`:''}${c.ai&&(c.aiDirector||c.aiReview)?`<p class="why" style="font-size:12px">✦ ${c.aiDirector?esc(c.aiDirector.by)+' planned it':''}${c.aiDirector&&c.aiReview?' · ':''}${c.aiReview?(c.aiReview.pass?'Claude checked it: clean':'Claude checked it'+(c.aiReview.issues&&c.aiReview.issues.length?': '+esc(c.aiReview.issues.slice(0,2).join('; ')):'')):''}</p>`:''}<div class="acts">${window.__HOSTED?(c.ai?'':'<button class="btn pri" data-a="enh">✦ Enhance</button>')+'<button class="btn" data-a="chat">✦ AI edit</button>':''}<button class="btn${i===picked?' pri':''}" data-a="pick">${i===picked?'✓ Picked':'Pick'}</button><button class="btn" data-a="dl">Download</button>${window.__HOSTED?'<button class="btn" data-a="yt">▶ Add to video</button>':''}</div></div></article>`).join('');
+  ${c.aiErr?`<p class="why" style="color:#B3261E">AI enhance failed: ${esc(c.aiErr.slice(0,160))}</p>`:''}${c.ai?aiInfo(c):''}<div class="acts">${window.__HOSTED?(c.ai?'':'<button class="btn pri" data-a="enh">✦ Enhance</button>')+'<button class="btn" data-a="chat">✦ AI edit</button>':''}<button class="btn${i===picked?' pri':''}" data-a="pick">${i===picked?'✓ Picked':'Pick'}</button><button class="btn" data-a="dl">Download</button>${window.__HOSTED?'<button class="btn" data-a="yt">▶ Add to video</button>':''}</div></div></article>`).join('');
   redraw();
 }
 function skeletons(n){$('reshead').textContent='Designing…';$('proofs').innerHTML=Array.from({length:n},()=>'<div class="skel"><div></div><p></p></div>').join('')}
@@ -530,6 +598,7 @@ if(window.__HOSTED)fetch('/api/login').then(async r=>{const j=await r.json().cat
 
 // ---------- recents (shared, saved on Netlify) ----------
 let runId=null,saveT=null,recentList=[];
+const vidKey=()=>{const m=$('yt').value.match(/(?:youtu\.be\/|v=|\/shorts\/|\/live\/|\/embed\/)([A-Za-z0-9_-]{11})/);return m?'yt_'+m[1]:''};
 const newId=()=>(crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2));
 function jpeg(img,maxW,maxH,q){const k=Math.min(1,maxW/img.width,maxH/img.height);const c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);return c.toDataURL('image/jpeg',q)}
 function saveRun(){if(!window.__HOSTED||!runId||!concepts.length||!fontsOK)return;clearTimeout(saveT);saveT=setTimeout(doSave,700)}
@@ -538,7 +607,7 @@ async function doSave(){try{
   const preview=jpeg(cv,400,225,.8);
   const state={yt:$('yt').value,title:$('title').value,desc:$('desc').value,guest:$('guest').value,co:$('co').value,sponsor:$('sponsor').checked,cutChecked:$('cut').checked,
     picked,photoBox,cut:!!cut,src:lastSrc,photo:photo?jpeg(photo,1400,1400,.88):null,
-    concepts:concepts.map(c=>({...c,ai:null,busy:false,aiSrc:c.ai?jpeg(c.ai,1280,1280,.86):null}))};
+    concepts:concepts.map(c=>({...c,ai:null,busy:false,stage:'',aiSrc:c.ai?jpeg(c.ai,1280,1280,.86):null}))};
   const r=await fetch('/api/recents',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id:runId,meta:{title:$('title').value,guest:$('guest').value,company:$('co').value,url:$('yt').value,options:concepts.length,ai:concepts.filter(c=>c.ai).length,picked:picked>=0},preview,state})});
   if(r.ok){const j=await r.json();showRecents(j.items||[])}
 }catch(e){}}
@@ -552,7 +621,7 @@ $('recents').addEventListener('click',async e=>{const b=e.target.closest('.rec')
     runId=b.dataset.id;$('yt').value=st.yt||'';filledFor=st.yt||'';$('title').value=st.title||'';$('desc').value=st.desc||'';$('guest').value=st.guest||'';$('co').value=st.co||'';$('sponsor').checked=!!st.sponsor;$('cut').checked=!!st.cutChecked;epView();
     if(st.photo){photo=await imgFrom(st.photo);photoBox=st.photoBox||null;cut=st.cut?cutout(photo):null;$('prev').src=st.photo;$('prev').hidden=false;$('dropTxt').hidden=true;photoManual=true}
     st.src?srcInfo(st.src):srcInfo(null);photoSource=st.src?(st.src.source||'fillout'):'upload';markSrc();$('gpick').hidden=true;
-    concepts=await Promise.all((st.concepts||[]).map(async c=>({...c,busy:false,ai:c.aiSrc?await imgFrom(c.aiSrc):null})));picked=st.picked??-1;stepsReset();render();showRecents(recentList);
+    concepts=await Promise.all((st.concepts||[]).map(async c=>({...c,busy:false,stage:'',ai:c.aiSrc?await imgFrom(c.aiSrc):null})));picked=st.picked??-1;stepsReset();render();showRecents(recentList);
     status(`Opened ${st.guest||'episode'} from Recents.`);window.scrollTo({top:0,behavior:'smooth'})}
   catch(err){status('Could not open that one.')}});
 
@@ -579,9 +648,12 @@ function bg(ctx,acc,spotX,mood){
 // giant outline word behind the guest
 function ghost(ctx,word,x,y,size){if(!word)return;ctx.save();ctx.font=`700 ${size}px Sora`;ctx.lineWidth=3;ctx.strokeStyle='rgba(160,200,255,.16)';ctx.strokeText(word,x,y);ctx.restore()}
 function logoAndPartner(ctx,c){
-  if(logo){const h=84,w=logo.width*h/logo.height;ctx.drawImage(logo,44,36,w,h);
-    const p=$('sponsor').checked?$('co').value.trim():'';
-    if(p){const x=44+w+22;ctx.fillStyle='rgba(255,255,255,.85)';ctx.fillRect(x,48,3,62);ctx.fillStyle='#fff';ctx.font='600 15px "IBM Plex Sans"';ctx.fillText('IN PARTNERSHIP WITH',x+20,68);const s=fit(ctx,p,340,34,700,'Sora');ctx.font=`700 ${s}px Sora`;ctx.fillText(p,x+20,104)}}
+  if(!logo)return;const h=84,w=logo.width*h/logo.height;const p=$('sponsor').checked?$('co').value.trim():'';
+  let tabW=44+w+36;let ps=34;
+  if(p){ctx.font='600 15px "IBM Plex Sans"';const lw=ctx.measureText('IN PARTNERSHIP WITH').width;ps=fit(ctx,p,340,34,700,'Sora');ctx.font=`700 ${ps}px Sora`;tabW=44+w+22+20+Math.max(lw,ctx.measureText(p).width)+36}
+  ctx.save();ctx.fillStyle=NAVY;ctx.fillRect(0,0,tabW,36+h+30);ctx.restore(); // flat Navy plate, square corners, clear space round the lockup
+  ctx.drawImage(logo,44,36,w,h);
+  if(p){const x=44+w+22;ctx.fillStyle='rgba(255,255,255,.85)';ctx.fillRect(x,48,1,62);ctx.fillStyle='#fff';ctx.font='600 15px "IBM Plex Sans"';ctx.fillText('IN PARTNERSHIP WITH',x+20,68);ctx.font=`700 ${ps}px Sora`;ctx.fillText(p,x+20,104)}
 }
 function bar(ctx,x,y,w,h,col,tilt=0){ctx.save();ctx.translate(x,y);ctx.rotate(tilt);ctx.fillStyle=col;ctx.beginPath();ctx.moveTo(h*.32,0);ctx.lineTo(w,0);ctx.lineTo(w-h*.32,h);ctx.lineTo(0,h);ctx.closePath();ctx.shadowColor='rgba(0,0,0,.35)';ctx.shadowBlur=18;ctx.shadowOffsetY=6;ctx.fill();ctx.restore()}
 function shadowText(ctx,t,x,y,col='#fff'){ctx.save();ctx.shadowColor='rgba(0,6,25,.55)';ctx.shadowBlur=24;ctx.shadowOffsetY=6;ctx.fillStyle=col;ctx.fillText(t,x,y);ctx.restore()}
@@ -695,18 +767,19 @@ function scene(ctx,m,x,y,R,acc){const t=sceneFor(m);
   else hub(ctx,m,x,y,R);
 }
 // ---------- headline treatments ----------
-function strokeText(ctx,t,x,y,fill,size){ctx.save();ctx.lineJoin='round';ctx.miterLimit=2;ctx.shadowColor='rgba(0,0,0,.55)';ctx.shadowBlur=22;ctx.shadowOffsetY=8;ctx.strokeStyle='#001033';ctx.lineWidth=Math.max(6,size*.11);ctx.strokeText(t,x,y);ctx.shadowColor='transparent';ctx.fillStyle=fill;ctx.fillText(t,x,y);ctx.restore()}
+function strokeText(ctx,t,x,y,fill,size){ctx.save();ctx.shadowColor='rgba(0,8,30,.35)';ctx.shadowBlur=14;ctx.shadowOffsetY=4;ctx.fillStyle=fill;ctx.fillText(t,x,y);ctx.restore()}
 function brush(ctx,x,y,w,h,col){ctx.save();ctx.fillStyle=col;ctx.shadowColor='rgba(0,0,0,.4)';ctx.shadowBlur=16;ctx.shadowOffsetY=6;ctx.beginPath();ctx.moveTo(x+10,y+h*.12);
   for(let i=0;i<=10;i++)ctx.lineTo(x+w*i/10,y+h*(.04+((i*37)%7)/70));ctx.lineTo(x+w+18,y+h*.3);ctx.lineTo(x+w-4,y+h*.5);ctx.lineTo(x+w+12,y+h*.75);
   for(let i=10;i>=0;i--)ctx.lineTo(x+w*i/10,y+h*(.92+((i*53)%5)/60));ctx.lineTo(x-16,y+h*.7);ctx.lineTo(x+4,y+h*.5);ctx.lineTo(x-12,y+h*.25);ctx.closePath();ctx.fill();
   ctx.globalAlpha=.35;ctx.fillStyle='#fff';for(let i=0;i<4;i++)ctx.fillRect(x+w*(.1+i*.22),y+h*(.15+i%2*.55),w*.16,2);ctx.restore()}
 // two-line headline anchored to the bottom-left; returns top y
 function headline(ctx,l1,l2,kind,x,yb,maxW){
+  if(kind==='plain')yb-=28;
   const s1=fit(ctx,l1,maxW,104,700,'Sora',44),s2=fit(ctx,l2,maxW-50,kind==='plain'?104:86,700,'Sora',36);
   ctx.textBaseline='alphabetic';const h2=s2*1.18;const y2=yb;const y1=yb-h2-12;
   ctx.font=`700 ${s2}px Sora`;const w2=ctx.measureText(l2).width;
   if(l2){if(kind==='box'){ctx.save();ctx.fillStyle=AMBER;ctx.shadowColor='rgba(0,0,0,.4)';ctx.shadowBlur=18;ctx.shadowOffsetY=6;ctx.fillRect(x-6,y2-s2*.98,w2+34,s2*1.2);ctx.restore();ctx.fillStyle=INK;ctx.fillText(l2,x+12,y2)}
-    else if(kind==='brush'){brush(ctx,x-10,y2-s2*1.02,w2+44,s2*1.28,AMBER);ctx.fillStyle=INK;ctx.fillText(l2,x+14,y2)}
+    else if(kind==='brush'){brush(ctx,x-10,y2-s2*1.02,w2+72,s2*1.28,AMBER);ctx.fillStyle=INK;ctx.fillText(l2,x+14,y2)}
     else{strokeText(ctx,l2,x,y2,'#fff',s2);ctx.save();ctx.fillStyle=AMBER;ctx.fillRect(x,y2+s2*.16,Math.min(w2,maxW),Math.max(6,s2*.09));ctx.restore()}}
   ctx.font=`700 ${s1}px Sora`;strokeText(ctx,l1,x,l2?y1:yb,'#fff',s1);
   return (l2?y1:yb)-s1;
@@ -714,18 +787,25 @@ function headline(ctx,l1,l2,kind,x,yb,maxW){
 function ribbon(ctx,l1,l2,x,y,maxW){ // brand: Navy bar + white Sora 700, then Ink on an Amber bar; slight tilt, no skew, no Brand Red
   ctx.save();ctx.translate(x,y);ctx.rotate(-.045);ctx.textBaseline='alphabetic';
   const s1=fit(ctx,l1,maxW-40,92,700,'Sora',40);ctx.font=`700 ${s1}px Sora`;const w1=ctx.measureText(l1).width;
-  ctx.save();ctx.fillStyle=NAVY;ctx.shadowColor='rgba(0,0,0,.45)';ctx.shadowBlur=22;ctx.shadowOffsetY=8;ctx.fillRect(-16,-s1*.98,w1+40,s1*1.24);ctx.restore();
+  ctx.save();ctx.fillStyle=INK;ctx.shadowColor='rgba(0,0,0,.45)';ctx.shadowBlur=22;ctx.shadowOffsetY=8;ctx.fillRect(-16,-s1*.98,w1+40,s1*1.24);ctx.restore();
   ctx.fillStyle=AMBER;ctx.fillRect(-16,-s1*.98,8,s1*1.24);ctx.fillStyle='#fff';ctx.fillText(l1,8,0);
   if(l2){const s2=fit(ctx,l2,maxW-40,96,700,'Sora',36);ctx.font=`700 ${s2}px Sora`;const w2=ctx.measureText(l2).width;const y2=s2*1.22+12;
     ctx.save();ctx.fillStyle=AMBER;ctx.shadowColor='rgba(0,0,0,.4)';ctx.shadowBlur=18;ctx.shadowOffsetY=6;ctx.fillRect(-16,y2-s2*.98,w2+40,s2*1.24);ctx.restore();
     ctx.fillStyle=INK;ctx.fillText(l2,8,y2)}
   ctx.restore();
 }
+function plateHeadline(ctx,l1,l2,x,yb,maxW){ // brand: type over an image only on a flat Ink plate at 78% or a solid band
+  ctx.save();ctx.textBaseline='alphabetic';const pad=20;
+  const s1=fit(ctx,l1,maxW-pad*2,98,700,'Sora',40);ctx.font=`700 ${s1}px Sora`;const w1=ctx.measureText(l1).width;
+  const s2=l2?fit(ctx,l2,maxW-pad*2,74,700,'Sora',34):0;ctx.font=`700 ${s2}px Sora`;const w2=l2?ctx.measureText(l2).width:0;
+  const h1=Math.round(s1*1.24),h2=Math.round(s2*1.3);const top2=yb-h2,top1=(l2?top2-6:yb)-h1;
+  ctx.fillStyle='rgba(20,24,29,.78)';ctx.fillRect(x,top1,w1+pad*2,h1);ctx.font=`700 ${s1}px Sora`;ctx.fillStyle='#fff';ctx.fillText(l1,x+pad,top1+h1/2+s1*.36);
+  if(l2){ctx.fillStyle=AMBER;ctx.fillRect(x,top2,w2+pad*2,h2);ctx.font=`700 ${s2}px Sora`;ctx.fillStyle=INK;ctx.fillText(l2,x+pad,top2+h2/2+s2*.36)}
+  ctx.restore();return top1}
 function legibility(ctx,side){const cx=side==='left'?260:W-300;const g=ctx.createRadialGradient(cx,H+40,40,cx,H+40,620);g.addColorStop(0,'rgba(0,10,34,.6)');g.addColorStop(1,'rgba(0,10,34,0)');ctx.fillStyle=g;ctx.fillRect(0,0,W,H)}
 function quoteCard(ctx,c,acc,withBadge){
     const px=610,pw=620;let s=62,lines;do{ctx.font=`700 ${s}px Sora`;lines=wrap(ctx,c.quote,pw-90);if(lines.length<=4)break;s-=4}while(s>32);const ph=Math.round(150+lines.length*s*1.12+70),py=Math.round(Math.max(130,(H-ph)/2+20));
-    ctx.save();ctx.shadowColor='rgba(0,0,0,.35)';ctx.shadowBlur=40;ctx.fillStyle='rgba(8,30,80,.72)';ctx.beginPath();ctx.roundRect(px,py,pw,ph,26);ctx.fill();ctx.restore();
-    ctx.save();ctx.strokeStyle='rgba(255,255,255,.18)';ctx.lineWidth=2;ctx.beginPath();ctx.roundRect(px,py,pw,ph,26);ctx.stroke();ctx.restore();
+    ctx.save();ctx.fillStyle='rgba(20,24,29,.78)';ctx.fillRect(px,py,pw,ph);ctx.restore();
     ctx.fillStyle=AMBER;ctx.font='700 190px Sora';ctx.fillText('“',px+30,py+170);
     ctx.font=`700 ${s}px Sora`;const top=py+150;lines.forEach((t,i)=>shadowText(ctx,t,px+46,top+i*(s*1.12)));
     const nm='— '+(c.phrase||$('guest').value.toUpperCase());const ns=fit(ctx,nm,pw-140,30,700,'"IBM Plex Sans"',18);const nw=ctx.measureText(nm).width;
@@ -733,13 +813,12 @@ function quoteCard(ctx,c,acc,withBadge){
     if(withBadge)badge(ctx,c.motif,px+pw-20,py+10,60,acc);
 }
 function draw(cv,c){
-  const ctx=cv.getContext('2d');const acc=ACC[c.accent]||'#228FCF';ctx.clearRect(0,0,W,H);ctx.textBaseline='alphabetic';ctx.textAlign='left';
+  const ctx=cv.getContext('2d');try{ctx.letterSpacing='0.02em'}catch(_){}const acc=ACC[c.accent]||'#228FCF';ctx.clearRect(0,0,W,H);ctx.textBaseline='alphabetic';ctx.textAlign='left';
   if(c.ai){const im=c.ai,k=Math.max(W/im.width,H/im.height),w=im.width*k,h=im.height*k;ctx.drawImage(im,(W-w)/2,(H-h)/2,w,h);
     // headline always drawn by us in the brand fonts (Sora / IBM Plex Sans)
     if(c.layout==='quote'){quoteCard(ctx,c,acc,false)}
-    else if(c.layout==='left'){legibility(ctx,'right');headline(ctx,c.keyword,c.phrase,'box',600,668,640)}
-    else if(c.layout==='ribbon'){legibility(ctx,'left');ribbon(ctx,c.keyword,c.phrase,70,545,640)}
-    else{legibility(ctx,'left');headline(ctx,c.keyword,c.phrase,c.layout==='brush'?'brush':(c.layout==='scene'||c.layout==='stack')?'plain':'box',52,668,700)}
+    else if(c.layout==='left'){plateHeadline(ctx,c.keyword,c.phrase,600,668,640)}
+    else{plateHeadline(ctx,c.keyword,c.phrase,52,668,700)}
     logoAndPartner(ctx,c);return}
   if(c.layout==='spot'){
     bg(ctx,acc,940);
@@ -757,7 +836,7 @@ function draw(cv,c){
     ctx.font='700 112px Sora';const L=[...wrap(ctx,c.keyword,600).map(t=>[t,'#fff']),...wrap(ctx,c.phrase,600).map(t=>[t,SKY])].slice(0,4);
     const sz=L.map(([t])=>fit(ctx,t,600,L.length>3?92:112,700,'Sora',44));const tot=sz.reduce((a,b)=>a+b*1.04,0);let y=Math.max(150,375-tot/2);let lastW=0,lastS=0;
     L.forEach(([t,col],i)=>{y+=sz[i];ctx.font=`700 ${sz[i]}px Sora`;shadowText(ctx,t,48,y,col);lastW=ctx.measureText(t).width;lastS=sz[i];y+=sz[i]*.04});
-    arrow(ctx,Math.min(48+lastW+34,670),y-lastS*.6,800,Math.max(300,y-lastS*1.6),AMBER);
+    arrow(ctx,Math.min(48+lastW+34,640),y-lastS*.55,775,H-130,AMBER);
     nameTag(ctx,48,662);
   }
   if(c.layout==='quote'){

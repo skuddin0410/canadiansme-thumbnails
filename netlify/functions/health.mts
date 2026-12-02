@@ -38,7 +38,8 @@ export default async (req: Request) => {
       return `Key OK — image models: ${img.slice(0, 5).join(", ") || "none listed"} (credits are only checked on a real render)`
     }),
     check("Gemini (backup)", async () => {
-      if (!process.env.GEMINI_API_KEY) throw new Error("not available"); return `OK — ${/^AIza/.test(process.env.GEMINI_API_KEY) ? "your own Gemini key (no Netlify credits)" : "via Netlify AI Gateway (uses Netlify credits)"}`
+      if (!process.env.GEMINI_API_KEY) throw new Error("not available"); if (!/^AIza/.test(String(process.env.GEMINI_API_KEY || ""))) throw new Error("Backup is off: GEMINI_API_KEY isn't your own Google key (should start with AIza). Using it through Netlify would spend credits, so the backup is skipped.")
+      return "OK — your own Gemini key (no Netlify credits)"
     }),
     check("Google Drive", async () => {
       const email = Netlify.env.get("GOOGLE_SA_EMAIL"), key = pemKey(Netlify.env.get("GOOGLE_SA_KEY") || "")

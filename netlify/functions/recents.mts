@@ -8,7 +8,7 @@ import type { Config } from "@netlify/functions"
 import { userFrom, unauthorized } from "../lib/auth.mts"
 
 const MAX = 40
-const okId = (s: string | null) => !!s && /^[A-Za-z0-9-]{6,64}$/.test(s)
+const okId = (s: string | null) => !!s && /^[A-Za-z0-9_-]{6,64}$/.test(s)
 
 export default async (req: Request) => {
   if (!userFrom(req)) return unauthorized()

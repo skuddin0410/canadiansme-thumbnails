@@ -11,6 +11,7 @@ import { getStore } from "@netlify/blobs"
 import { unstash } from "../lib/stash.mts"
 import { userFrom } from "../lib/auth.mts"
 import { askClaude } from "../lib/claude.mts"
+import { BRAND_RULES } from "../lib/brand.mts"
 
 type Img = RegExpMatchArray
 const asImg = (d: any) => String(d || "").match(/^data:(image\/(?:png|jpeg|webp));base64,(.+)$/) as Img | null
@@ -33,15 +34,16 @@ export default async (req: Request) => {
   const notes: string[] = []
 
   // ---------- 1) Director: ChatGPT brainstorms what is wrong and how to make it great ----------
-  let direction = ""
+  let direction = String(body.direction || "").slice(0, 1500)
   let director: any = null
-  if (design || m) {
+  if (!direction && (design || m)) {
     await stage("ChatGPT is reviewing the design and planning improvements…")
     const ask = `You are the senior art director for the CanadianSME Small Business Podcast YouTube thumbnails.
 ${design ? "Image 1 is the current thumbnail design." : ""}${m ? ` Image ${design ? 2 : 1} is the guest's headshot.` : ""}
 Episode: ${String(body.title || "").slice(0, 300)}
 The image model will now paint ONLY the background plate (scene + guest). Our app draws the headline, logo and name afterwards in the brand fonts, so the plate must contain no text.
-Brand: dark navy/royal blue (#001A4D, #002364, #004FB8), cyan glow (#3FB8FF), small warm amber (#F6AA32) accents; Brand Red is never used in the scene; real, premium, editorial look — not cartoonish.
+${BRAND_RULES}
+HARD ZONES (the plate fails if broken): the top-left logo corner (left 30% x top 25%) must be plain, dark and empty; the headline area (lower part of the side opposite the guest, about 55% wide x 45% tall) must be calm and dark with no objects; the guest's face must stay clear of the headline side.
 1. List the concrete issues you see (composition, guest cut-out, lighting, clutter, how the text sits on the background, contrast, cheap or generic look).
 2. Brainstorm 3 ideas that would make it look outstanding and clearly about this episode.
 3. Write the final art direction for the image model (max 120 words): scene, objects, lighting, guest placement and treatment, and keep the headline area calm and dark so the text sits on it cleanly.
@@ -56,32 +58,12 @@ Return ONLY JSON: {"issues":["..."],"ideas":["..."],"direction":"..."}`
 
   // ---------- 2) Render ----------
   await stage("Rendering the AI scene…")
-  let best = await renderOnce(prompt1, m, refs)
+  const best = await renderOnce(prompt1, m, refs)
   if (!best.image) { await store.set(id, JSON.stringify({ status: "error", error: best.error || "Render failed" })); return }
 
-  // ---------- 3) Claude reviews the raw image; one corrected re-render if needed ----------
-  await stage("Claude is checking the raw image for issues…")
-  let review = await reviewImage(best.image, m ? String(body.photo) : "", basePrompt)
-  let attempts = 1
-  if (review && !review.pass && review.fix) {
-    await stage("Fixing the issues Claude found and re-rendering…")
-    const second = await renderOnce(prompt1 + `\nFix these problems from the previous attempt (must fix): ${review.fix}`, m, refs)
-    attempts = 2
-    if (second.image) {
-      await stage("Claude is checking the corrected image…")
-      const review2 = await reviewImage(second.image, m ? String(body.photo) : "", basePrompt)
-      const s1 = Number(review?.score || 0), s2 = Number(review2?.score ?? 10)
-      if (!review2 || review2.pass || s2 >= s1) { notes.push(`Fixed after review: ${(review.issues || []).slice(0, 3).join("; ")}`); best = second; review = review2 || review }
-      else notes.push("Re-render was not better; kept the first version")
-    }
-  }
-  if (review && review.pass) notes.push("Claude review: passed")
-  else if (review?.issues?.length) notes.push("Remaining: " + review.issues.slice(0, 2).join("; "))
-
   await store.set(id, JSON.stringify({
-    status: "done", image: best.image, model: best.model, attempts,
+    status: "done", image: best.image, model: best.model, direction,
     director: director ? { by: director.by || "ChatGPT", issues: (director.issues || []).slice(0, 6), ideas: (director.ideas || []).slice(0, 4), direction } : null,
-    review: review ? { pass: !!review.pass, score: review.score ?? null, issues: (review.issues || []).slice(0, 6) } : null,
     note: notes.concat(best.note ? [best.note] : []).join(" | "),
   }))
 }
@@ -105,26 +87,6 @@ async function openaiDirector(prompt: string, images: string[]): Promise<any> {
     } catch { continue }
   }
   return null
-}
-
-// Claude checks the raw render. Returns { pass, score, issues, fix } or null if the check could not run.
-async function reviewImage(image: string, guest: string, brief: string): Promise<any> {
-  try {
-    const r = await askClaude({
-      images: [image, guest].filter(Boolean), maxTokens: 1200,
-      prompt: `Image 1 is a raw AI-rendered BACKGROUND PLATE for a CanadianSME podcast YouTube thumbnail.${guest ? " Image 2 is the real guest photo." : ""}
-Our app will draw the headline, logo and guest name on top afterwards, so the plate itself must be clean. Inspect it like a picky senior designer:
-- ANY letters, words, numbers, fake text, logos, watermarks or UI writing? (must be none)
-- Is the guest the same person as the photo (face, hair, skin tone, clothing)? Any distorted face, eyes, teeth, hands or extra limbs?
-- Is the guest cleanly cut out and lit, on the side the brief asks for?
-- Is the headline area (lower part of the side opposite the guest) calm and dark enough for white text, and the top-left logo corner plain?
-- Any obvious artefacts, smearing, warped objects, or off-brand colours (bright red, garish palettes)?
-Brief given to the image model:\n${brief.slice(0, 2500)}
-Return ONLY JSON: {"pass": true|false, "score": 1-10, "issues": ["short issue", ...], "fix": "one paragraph of precise instructions for the image model to fix every issue (empty if pass)"}
-Set pass=false if there is any text, a likeness problem, a distorted face/hands, or the headline area is cluttered.`,
-    })
-    return r.json || null
-  } catch { return null }
 }
 
 async function renderOnce(prompt: string, m: Img | null, refs: Img[]): Promise<{ image?: string; model?: string; error?: string; note?: string }> {
@@ -159,7 +121,8 @@ async function renderOnce(prompt: string, m: Img | null, refs: Img[]): Promise<{
     } catch (e: any) { errors.push("OpenAI: " + String(e?.message || e)) }
   }
   // 2) Google Gemini image ("Nano Banana")
-  if (process.env.GEMINI_API_KEY) {
+  const ownGemini = /^AIza/.test(String(process.env.GEMINI_API_KEY || "")) || process.env.GEMINI_ALLOW_GATEWAY === "1"
+  if (ownGemini) {
     try {
       // a real Google key (AIza…) goes straight to Google, so it never spends Netlify AI Gateway credits
       const base = (/^AIza/.test(String(process.env.GEMINI_API_KEY)) ? "https://generativelanguage.googleapis.com" : (process.env.GOOGLE_GEMINI_BASE_URL || "https://generativelanguage.googleapis.com")).replace(/\/$/, "")
@@ -183,7 +146,7 @@ async function renderOnce(prompt: string, m: Img | null, refs: Img[]): Promise<{
       errors.push("Gemini: " + lastMsg)
     } catch (e: any) { errors.push("Gemini: " + String(e?.message || e)) }
   }
-  if (!process.env.OPENAI_API_KEY && !process.env.GEMINI_API_KEY) errors.push("Add OPENAI_API_KEY or GEMINI_API_KEY in Netlify.")
+  if (!process.env.OPENAI_API_KEY && !ownGemini) errors.push("Add OPENAI_API_KEY (or your own GEMINI_API_KEY starting with AIza) in Netlify.")
   return { error: errors.join("  |  ") }
 }
 
