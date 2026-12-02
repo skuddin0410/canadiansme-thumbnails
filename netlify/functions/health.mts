@@ -16,6 +16,11 @@ export default async (req: Request) => {
       const j: any = await (await fetch(`https://www.googleapis.com/youtube/v3/videos?part=snippet&id=Q6zgmaPl-dI&key=${k}`)).json()
       if (j.error) throw new Error(j.error.message); return `OK — read "${j.items?.[0]?.snippet?.title?.slice(0, 50)}…"`
     }),
+    check("Fillout (optional, last resort)", async () => {
+      const k = Netlify.env.get("FILLOUT_API_KEY"); if (!k) return "Not set — optional"
+      const r = await fetch("https://api.fillout.com/v1/api/forms", { headers: { Authorization: `Bearer ${k}` } }); if (!r.ok) throw new Error(`Fillout ${r.status}`)
+      const f: any[] = await r.json(); return `OK — ${f.length} forms visible (used only if Upload and Google Drive have no photo)`
+    }),
     check("Claude", async () => {
       const k = process.env.ANTHROPIC_API_KEY; if (!k) throw new Error("ANTHROPIC_API_KEY missing")
       const base = "https://api.anthropic.com"
@@ -31,10 +36,7 @@ export default async (req: Request) => {
       const img = (j.data || []).map((m: any) => m.id).filter((id: string) => /image/.test(id))
       return `Key OK — image models: ${img.slice(0, 5).join(", ") || "none listed"} (credits are only checked on a real render)`
     }),
-    check("Gemini (backup)", async () => {
-      if (!process.env.GEMINI_API_KEY) throw new Error("GEMINI_API_KEY not set — add your own Google key (starts with AIza)"); if (!/^AIza/.test(String(process.env.GEMINI_API_KEY || ""))) throw new Error("Backup is off: GEMINI_API_KEY isn't your own Google key (should start with AIza). Using it through Netlify would spend credits, so the backup is skipped.")
-      return "OK — your own Gemini key (no Netlify credits)"
-    }),
+    check("Gemini", async () => "Off — ChatGPT renders everything (no Netlify AI credits used)"),
     check("Google Drive", async () => {
       const email = Netlify.env.get("GOOGLE_SA_EMAIL"), key = pemKey(Netlify.env.get("GOOGLE_SA_KEY") || "")
       if (!email) throw new Error("GOOGLE_SA_EMAIL missing")

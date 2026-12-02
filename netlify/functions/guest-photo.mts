@@ -63,7 +63,9 @@ async function driveCands(first: string, last: string): Promise<Omit<Cand, "scor
   const tok = await googleToken(); if (!tok) return []
   const esc = (s: string) => s.replace(/'/g, "\\'")
   const out: Omit<Cand, "score" | "why">[] = []
-  const folders = await drive(`mimeType='application/vnd.google-apps.folder' and name contains '${esc(first)}' and name contains '${esc(last)}' and trashed=false`, tok)
+  let folders = await drive(`mimeType='application/vnd.google-apps.folder' and name contains '${esc(first)}' and name contains '${esc(last)}' and trashed=false`, tok)
+  // no folder with both names (e.g. a typo in the folder or the description): try the first name alone; the scorer + Claude decide
+  if (!folders.length && first) folders = await drive(`mimeType='application/vnd.google-apps.folder' and name contains '${esc(first)}' and trashed=false`, tok)
   for (const f of folders.slice(0, 4)) {
     const imgs = await drive(`'${f.id}' in parents and mimeType contains 'image/' and trashed=false`, tok)
     for (const im of imgs.slice(0, 3)) out.push({ source: "drive", name: f.name, company: "", title: "", email: "", website: "", form: `Drive folder "${f.name}"`, when: im.modifiedTime, fileId: im.id, filename: im.name })
@@ -121,8 +123,8 @@ export default async (req: Request) => {
   const cands: Omit<Cand, "score" | "why">[] = []
   const searched: string[] = []
   // source chosen in the app: "fillout" (default), "drive", or "fillout,drive"
-  const want = "drive" // headshots: Upload (in the app) or Google Drive only — Fillout is no longer used
-  const key = ""
+  const want = (sp.get("source") || "drive").toLowerCase() // app order: Upload -> Google Drive -> Fillout (optional, last resort)
+  const key = Netlify.env.get("FILLOUT_API_KEY")
   if (key && want.includes("fillout")) {
     const base = (Netlify.env.get("FILLOUT_BASE_URL") || "https://api.fillout.com/v1/api").replace(/\/$/, "")
     try {

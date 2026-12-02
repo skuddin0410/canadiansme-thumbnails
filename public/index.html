@@ -179,9 +179,9 @@ details[open] summary{margin-bottom:8px}
     <label class="check"><input type="checkbox" id="sponsor"> Sponsored episode (show partner beside logo)</label>
   </section>
   <section class="card"><h2>Guest headshot</h2>
-    <div class="seg" id="psrc" role="tablist" aria-label="Where to take the headshot from"><button type="button" data-src="upload" class="on">Upload</button><button type="button" data-src="drive">Google Drive</button></div>
+    <div class="seg" id="psrc" role="tablist" aria-label="Where to take the headshot from"><button type="button" data-src="upload" class="on">Upload</button><button type="button" data-src="drive">Google Drive</button><button type="button" data-src="fillout">Fillout (optional)</button></div>
     <div class="photo"><div class="drop" id="drop" tabindex="0" role="button" aria-label="Replace the guest photo"><span id="dropTxt">Drop a photo</span><img id="prev" hidden alt="Guest headshot"></div>
-      <div class="src" id="srcinfo"><span>Upload the guest photo — or we look for it in Google Drive.</span></div></div>
+      <div class="src" id="srcinfo"><span>Upload the guest photo — or we look in Google Drive, then Fillout as a last resort.</span></div></div>
     <input type="file" id="file" accept="image/*" hidden>
     <div id="gpick" class="gpick" hidden></div>
     <div id="extras" class="extras"></div>
@@ -245,7 +245,7 @@ const ORDER=Object.keys(LAYOUTS);
 const $=id=>document.getElementById(id);
 let photo=null,photoBox=null,logo=null,concepts=[],picked=-1,sample=null,downloads=null;
 const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
-let hist=store.get('tt_hist')||[];
+let hist=store.get('tt_hist')||[];let sceneHist=store.get('tt_scenes')||[];
 function showHist(){$('hist').textContent=hist.length?hist.slice(-12).join(', '):'None yet.'}
 showHist();
 {const i=new Image();i.onload=()=>{logo=i;redraw()};i.src=LOGO;$('hdrlogo').src=LOGO}
@@ -303,8 +303,8 @@ function renderExtras(){try{epView()}catch(_){}$('extras').innerHTML=extras.map(
   $('addguest').hidden=extras.length>=3}
 async function setExtraPhoto(k,img,url,src){const g=extras[k];if(!g)return;g.photo=img;g.url=url;g.src=src;const p=await prepPhoto(img);g.box=p.box;g.cut=p.cut;renderExtras();redraw();saveRun()}
 async function findExtraPhoto(k){const g=extras[k];if(!g||!g.name.trim())return false;g.busy=true;renderExtras();
-  for(const src of ['drive']){try{const q=new URLSearchParams({name:g.name.trim(),company:g.company||$('co').value,title:$('title').value,desc:$('desc').value.slice(0,1200),source:src});
-    const pr=await fetch('/api/guest-photo?'+q);const pj=await pr.json();if(pr.ok&&pj.dataUrl){const img=await imgFrom(pj.dataUrl);g.busy=false;await setExtraPhoto(k,img,pj.dataUrl,'Google Drive · '+(pj.matchedName||''));status(`Guest ${k+2}: photo found in Google Drive.`);return true}}catch(e){}}
+  for(const src of ['drive','fillout']){try{const q=new URLSearchParams({name:g.name.trim(),company:g.company||$('co').value,title:$('title').value,desc:$('desc').value.slice(0,1200),source:src});
+    const pr=await fetch('/api/guest-photo?'+q);const pj=await pr.json();if(pr.ok&&pj.dataUrl){const img=await imgFrom(pj.dataUrl);g.busy=false;await setExtraPhoto(k,img,pj.dataUrl,(src==='drive'?'Google Drive':'Fillout')+' · '+(pj.matchedName||''));status(`Guest ${k+2}: photo found in ${src==='drive'?'Google Drive':'Fillout'}.`);return true}}catch(e){}}
   g.busy=false;renderExtras();status(`Guest ${k+2}: no photo found — upload one.`);return false}
 let xUp=-1;
 $('addguest').onclick=()=>{if(extras.length<3){extras.push({name:'',company:''});renderExtras();const i=document.querySelector(`.xg[data-k="${extras.length-1}"] input`);i&&i.focus()}};
@@ -369,13 +369,13 @@ ${$('desc').value.slice(0,5000)}
 First extract: title (episode title), guest (full name), company (guest's company).
 You may use web search to check the guest, the company and the topic so every hook is accurate.
 Then give exactly ${n} concepts, each with a DIFFERENT layout from ${JSON.stringify(ORDER)} — pick the ${n} layouts that suit this episode best (prefer box, brush, scene, left, spot; use quote only when the guest has a clear stance).
-For every style except "quote": keyword = line 1 (white, 1-3 words, max 16 chars) and phrase = line 2 (yellow, 1-3 words, max 18 chars). Together they read as one punchy 2-5 word hook, like our best thumbnails: "OLD TECH. / BIG CYBER RISK.", "MOVE BEYOND / PERFORMATIVE", "AI SEARCH / CODES", "BREAK / INDUSTRY BARRIERS". Make all hooks DIFFERENT angles (problem, payoff, contrarian, number from the details, question, warning, how-to, identity).
+For every style except "quote": keyword = line 1 = ONE strong word (white, max 12 chars) and phrase = line 2 = a 2–3 word phrase (amber band, max 20 chars). Together they read as one punchy 2-5 word hook, like our best thumbnails: "OLD TECH. / BIG CYBER RISK.", "MOVE BEYOND / PERFORMATIVE", "AI SEARCH / CODES", "BREAK / INDUSTRY BARRIERS". Make all hooks DIFFERENT angles (problem, payoff, contrarian, number from the details, question, warning, how-to, identity).
 "quote": quote = short first-person line (max 52 chars) the guest clearly stands for, based ONLY on the details; phrase = guest full name.
 Never invent numbers.
 Rules: concrete, plainspoken, intriguing but honest (no clickbait the episode can't pay off), no hype words (game-changing, ecosystem, revolutionize, unlock), no emoji, say SME not SMB.
 Visual (motif) for each: pick from ${JSON.stringify(MOTIFS)} — SPECIFIC to this episode's real subject (it drives the background scene: rising-bars/coin = growth chart, shield/padlock = cyber, building/people/handshake = city skyline, map-route/parcel/cart = globe network, others = glowing icon hub); use different motifs across the concepts, AVOID recently used: ${JSON.stringify(hist.slice(-8))}. Use rising-bars or shield only if the episode is literally about growth charts or security.
 accent from ${JSON.stringify(Object.keys(ACC))} matching the topic.
-scene = one vivid sentence describing a cinematic 3D background scene for THIS hook (concrete objects and a visual metaphor, e.g. 'messy glowing spreadsheets turning into clean data streams that flow into a glowing data-foundation block with an AI chip on top'); no people, no text in the scene.
+scene = brainstorm several ideas from THIS episode's actual subject first, then give the strongest as one vivid sentence describing a cinematic, photoreal background scene for THIS hook. Never a stock globe, shield, bar chart or arrow. The topic must be BUILT INTO a real setting (part of the place, same light, haze and perspective, e.g. shown on a shop window or a terminal on a counter), never objects floating like stickers. It must not repeat these recent scenes: ${JSON.stringify(sceneHist.slice(-8))}. Each concept's scene must differ (concrete objects and a visual metaphor, e.g. 'messy glowing spreadsheets turning into clean data streams that flow into a glowing data-foundation block with an AI chip on top'); no people, no text in the scene.
 why = one short sentence on why this hook and visual fit this episode.
 Return ONLY JSON: {"title":"","guest":"","company":"","concepts":[{"layout":"box","keyword":"","phrase":"","quote":"","motif":"","accent":"","scene":"","why":""},...]}`;
   try{const r=await sample.json(prompt,{web:true});if(r&&Array.isArray(r.concepts)&&r.concepts.length){if(r.title&&!$('title').value.trim())$('title').value=r.title;if(r.guest&&!$('guest').value.trim())$('guest').value=r.guest;if(r.company&&!$('co').value.trim())$('co').value=r.company;return r.concepts.slice(0,8)}}catch(e){if(e&&e.code==='rate_limited')status('Claude is busy — using offline concepts.')}
@@ -395,19 +395,19 @@ async function doFill(){
   const r=await fetch('/api/youtube?url='+encodeURIComponent(url));const v=await r.json().catch(()=>({}));
   if(!r.ok){status(v.error||'Could not read that video.');return false}
   $('title').value=v.title||'';$('desc').value=v.description||'';$('guest').value='';$('co').value='';filledFor=url;
-  // new episode: forget the previous guest's photo; an upload choice falls back to Google Drive
-  photo=null;cut=null;photoBox=null;photoManual=false;extras=[];renderExtras();markSrc();$('prev').hidden=true;$('dropTxt').hidden=false;$('gpick').hidden=true;$('srcinfo').innerHTML='<span>Upload the guest photo — or we look for it in Google Drive.</span>';
+  // new episode: forget the previous guest's photo; an upload choice falls back to Google Drive, then Fillout
+  photo=null;cut=null;photoBox=null;photoManual=false;extras=[];renderExtras();markSrc();$('prev').hidden=true;$('dropTxt').hidden=false;$('gpick').hidden=true;$('srcinfo').innerHTML='<span>Upload the guest photo — or we look in Google Drive, then Fillout as a last resort.</span>';
   if(v.partial){$('det').open=true;$('more').open=true}
   epView();step('guest');status('Finding the guest…');
   try{const g=await sample.json(`From this podcast episode, return ONLY JSON {"guests":[{"name":"full name","company":"their company"}]} listing every GUEST (not the host or interviewer), main guest first, at most 4. Also include "guest" and "company" for the main guest.\nTitle: ${v.title}\nDescription: ${String(v.description).slice(0,3000)}`,{modelTier:'quick'});
     if(g){const list=Array.isArray(g.guests)&&g.guests.length?g.guests:[{name:g.guest,company:g.company}];$('guest').value=list[0].name||g.guest||'';$('co').value=list[0].company||g.company||'';extras=list.slice(1,4).filter(x=>x&&x.name).map(x=>({name:String(x.name),company:String(x.company||'')}));renderExtras()}}catch(e){}
   epView();
-  if($('guest').value&&!photoManual){await findPhoto('drive')}
+  if($('guest').value&&!photoManual){if(!(await findPhoto('drive')))await findPhoto('fillout')}
   for(let k=0;k<extras.length;k++)if(!extras[k].photo)await findExtraPhoto(k);
   return true;
 }
 let photoManual=false,photoSource='upload';
-const SRCNAME={drive:'Google Drive',upload:'Upload'};
+const SRCNAME={drive:'Google Drive',fillout:'Fillout',upload:'Upload'};
 function markSrc(){document.querySelectorAll('#psrc button').forEach(b=>b.classList.toggle('on',b.dataset.src===photoSource))}
 async function findPhoto(src){
   const g=$('guest').value.trim();if(!g){status('Paste the YouTube link first so we know the guest.');return false}
@@ -423,16 +423,16 @@ $('psrc').addEventListener('click',async e=>{const b=e.target.closest('button');
   photoManual=false;await findPhoto(photoSource);if(concepts.length){redraw();saveRun()}});
 let lastSrc=null;
 function srcInfo(pj){lastSrc=pj?{matchedName:pj.matchedName,company:pj.company,form:pj.form,submittedAt:pj.submittedAt,source:pj.source}:null;if(!pj){$('srcinfo').innerHTML='<span class="badge up">UPLOADED</span><span>Photo added by hand.</span>';return}
-  $('srcinfo').innerHTML=`<span class="badge drive">GOOGLE DRIVE</span><span><b>${esc(pj.matchedName||'')}</b>${pj.company?' · '+esc(pj.company):''}</span><span>${esc(pj.form||'')}${pj.submittedAt?' · '+esc(String(pj.submittedAt).slice(0,10)):''}</span>`}
+  const sv=pj.source==='fillout'?'fillout':'drive';$('srcinfo').innerHTML=`<span class="badge${sv==='drive'?' drive':''}">${sv==='drive'?'GOOGLE DRIVE':'FILLOUT'}</span><span><b>${esc(pj.matchedName||'')}</b>${pj.company?' · '+esc(pj.company):''}</span><span>${esc(pj.form||'')}${pj.submittedAt?' · '+esc(String(pj.submittedAt).slice(0,10)):''}</span>`}
 async function usePhoto(dataUrl,fn){const blob=await (await fetch(dataUrl)).blob();await setPhoto(new File([blob],fn||'headshot',{type:blob.type}),true)}
 function showPick(pj){const el=$('gpick');const c=pj.candidates||[];if(!c.length&&!pj.reason){el.hidden=true;return}el.hidden=false;
-  el.innerHTML=`<div>${pj.dataUrl?'<b>Claude checked the match.</b>':'<b>No confident match in Google Drive.</b>'}</div>${pj.reason?'<div>Why: '+esc(pj.reason)+'</div>':''}${c.length>1||!pj.dataUrl?`<label>Wrong person? Use another:<select id="galt"><option value="">— choose —</option>${c.map(x=>`<option value="${esc(x.token)}"${x.i===pj.picked?' selected':''}>${esc(x.label)}</option>`).join('')}</select></label>`:''}`;
+  el.innerHTML=`<div>${pj.dataUrl?'<b>Claude checked the match.</b>':'<b>No confident match in '+SRCNAME[pj.source||'drive']+'.</b>'}</div>${pj.reason?'<div>Why: '+esc(pj.reason)+'</div>':''}${c.length>1||!pj.dataUrl?`<label>Wrong person? Use another:<select id="galt"><option value="">— choose —</option>${c.map(x=>`<option value="${esc(x.token)}"${x.i===pj.picked?' selected':''}>${esc(x.label)}</option>`).join('')}</select></label>`:''}`;
   const sel=$('galt');if(sel)sel.onchange=async()=>{if(!sel.value)return;status('Loading that photo…');const r=await fetch('/api/guest-photo?fetch='+encodeURIComponent(sel.value));const j=await r.json();if(j.dataUrl){await usePhoto(j.dataUrl);const o=sel.options[sel.selectedIndex].text;srcInfo({matchedName:o.split(' (')[0],form:(o.match(/\(([^,]+)/)||[])[1]||'',source:photoSource});if(concepts.length)saveRun();status('Photo switched. Re-render any AI scene to use it.')}else status(j.error||'Could not load that photo.')}}
 $('yt').addEventListener('change',()=>autoFill());
 $('yt').addEventListener('paste',()=>setTimeout(()=>autoFill(),50));
 $('yt').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('gen').click()}});
 $('gen').onclick=async e=>{
-  e.preventDefault();$('gen').disabled=true;const ok=await autoFill();$('gen').disabled=false;if(!ok)return;if(!$('title').value.trim()&&!$('desc').value.trim()){status('Paste the YouTube link first.');$('yt').focus();return}if(!photo){status('Add the guest photo — upload it, or take it from Google Drive.');return}
+  e.preventDefault();$('gen').disabled=true;const ok=await autoFill();$('gen').disabled=false;if(!ok)return;if(!$('title').value.trim()&&!$('desc').value.trim()){status('Paste the YouTube link first.');$('yt').focus();return}if(!photo){status('Add the guest photo — upload it, or take it from Google Drive (or Fillout).');return}
   if(!(await fontsReady)){status('Brand fonts did not load — reload the page.');return}
   $('gen').disabled=true;step('hooks');status(sample?'Claude is reading the episode and writing the hooks…':'Building options…');
   const n=+$('count').value;skeletons(n);runId=vidKey()||newId();concepts=(await makeConcepts(n)).slice(0,n).map((c,i)=>({layout:LAYOUTS[c.layout]?c.layout:ORDER[i],keyword:String(c.keyword||'').toUpperCase(),phrase:String(c.phrase||'').toUpperCase(),quote:String(c.quote||''),motif:MOTIFS.includes(c.motif)?c.motif:MOTIFS[i],accent:ACC[c.accent]?c.accent:'Technology',why:String(c.why||''),scene:String(c.scene||''),ai:null}));
@@ -450,8 +450,8 @@ function aiPrompt(c,extra,nrefs){
   const left=c.layout==='left'||c.layout==='quote';
   const guest=left?'LEFT':'RIGHT',free=left?'RIGHT':'LEFT';
   return `Create a 16:9 YouTube thumbnail BACKGROUND PLATE (scene + guest only) for the CanadianSME Small Business Podcast (Canadian small-business audience).
-${ng>1?`Guests: the ${ng} people in the first ${ng} attached photos, side by side as a group on the ${guest} side (main guest from photo 1 in front and centre), each`:`Guest: use the person in the attached photo on the ${guest} side (about 40% of the width),`} cut out cleanly, from mid-chest up, head large (about 45% of the image height), soft blue rim light. Keep the face, hair, skin tone and clothing exactly as in the photo. Remove the original photo background.
-Background: ${c.scene||'a cinematic 3D scene that visualises the episode topic'}. Dark navy to royal blue palette (#001A4D, #002364, #004FB8) with glowing cyan (#3FB8FF) and warm amber (#F6AA32) accents, light flares, glowing particles, depth of field, soft haze; high-end 3D render; the scene continues behind the guest.
+${ng>1?`Guests: the ${ng} people in the first ${ng} attached photos, side by side as a group on the ${guest} side (main guest from photo 1 in front and centre), each`:`Guest: use the person in the attached photo on the ${guest} side (about 40% of the width),`} cut out cleanly, from mid-chest up, head large (about 45% of the image height), soft blue rim light. Keep the face, hair, skin tone and clothing exactly as in the photo (same clothes — never change the outfit). Enhance like a studio portrait: clean even light, sharp detail, a warm natural smile that still looks exactly like the same person. Remove the original photo background.
+Background: ${c.scene||'a cinematic, photoreal scene that visualises the episode topic'}. The topic objects are part of the setting — same depth, haze, focus, perspective and colour grade, lighting the scene and reflected in it — never floating stickers, and never brighter than the guest's face. No stock globe, shield, bar chart or arrow. Dark navy to royal blue palette (#001A4D, #002364, #004FB8) with glowing cyan (#3FB8FF) and warm amber (#F6AA32) accents, light flares, glowing particles, depth of field, soft haze; high-end 3D render; the scene continues behind the guest.
 Composition: put the topic objects in the middle and upper part of the ${free} side. Keep the lower ${free} area (about 55% of the width x 45% of the height) calm, dark and uncluttered — our headline is placed there afterwards. Keep the top-left corner (about 25% x 18%) plain and dark for our logo.
 ABSOLUTELY NO TEXT: no letters, words, numbers, captions, signs, screens with writing, labels, logos or watermarks anywhere in the image.
 Episode topic: ${$('title').value}${extra?`
@@ -484,7 +484,9 @@ HARD FAIL (pass=false) if ANY of these is true:
 2. Any busy or bright object sits behind or right around the headline plates, or the plates cover the guest's face.
 3. Any stray AI text, letters, numbers, fake writing, signs or logos in the painted scene.
 4. The guest doesn't look like the real photo, or has a distorted face, eyes, teeth, glasses, ears, hands or extra limbs; or a cut-out halo/patch.
-5. Red/garish colours in the scene, or a cheap/stock/cartoon look; or the scene has nothing to do with the episode: ${$('title').value}.
+5. Red/garish colours in the scene, or a cheap/stock/cartoon look (stock globe, shield, bar chart or arrow); or the scene has nothing to do with the episode: ${$('title').value}.
+6. The guest's clothes differ from the real photo.
+7. Topic objects look pasted on or floating (wrong light, perspective or focus), or are brighter than the guest's face.
 Be picky — say exactly what and where. The image model can only repaint the background and the guest; it cannot change our headline or logo.
 Return ONLY JSON: {"pass":true|false,"score":1-10,"issues":["short, specific issue with location"],"fix":"precise instructions for the image model to fix every issue (empty if pass)"}`,{images:[smallJpeg(c,1024),guest,...others].filter(Boolean)});
   if(!q||!q.json)throw new Error('Claude returned no verdict');return q.json}
@@ -548,7 +550,7 @@ $('proofs').addEventListener('click',async e=>{
   if(b.dataset.a==='chat'){openChat(i);return}
   if(b.dataset.a==='enh'){if(!photo){status('Add the guest photo first.');return}if(c.busy)return;status(`Enhancing option ${i+1}: ChatGPT reviews it, the AI renders, Claude checks the result — about 2–4 minutes…`);aiRenderIdx(i).then(r=>status(r&&!r.error?`Option ${i+1} enhanced (${r.model}). Open ✦ AI edit to refine it.`:'Enhance failed: '+(r&&r.error||'unknown')));return}
   if(b.dataset.a==='yt'){addToVideo(i,b);return}
-  if(b.dataset.a==='pick'){picked=i;hist.push(c.motif);hist=hist.slice(-30);store.set('tt_hist',hist);showHist();render();saveRun();status(`Option ${i+1} picked and saved to Recents.`)}
+  if(b.dataset.a==='pick'){picked=i;hist.push(c.motif);hist=hist.slice(-30);store.set('tt_hist',hist);if(c.scene){sceneHist.push(String(c.scene).slice(0,160));sceneHist=sceneHist.slice(-12);store.set('tt_scenes',sceneHist)}showHist();render();saveRun();status(`Option ${i+1} picked and saved to Recents.`)}
   if(b.dataset.a==='dl'&&!fontsOK){status('Brand fonts are not loaded — reload the page before downloading.');return}
   if(b.dataset.a==='dl'){const cv=b.closest('.proof').querySelector('canvas');const blob=await new Promise(r=>cv.toBlob(r,'image/png'));
     const name=(($('guest').value||'thumbnail')+'-'+(i+1)+'-'+c.layout).replace(/[^a-z0-9]+/gi,'-').toLowerCase()+'.png';
@@ -589,7 +591,7 @@ async function sendChat(){if(chatBusy||chatIdx<0)return;const text=$('chatmsg').
   try{
     const cv=document.createElement('canvas');cv.width=W;cv.height=H;draw(cv,c);const cur=cv.toDataURL('image/jpeg',.85);
     const hist=c.chat.slice(0,-2).filter(m=>m.r!=='s').slice(-10).map(m=>(m.r==='u'?'User: ':'You: ')+m.t).join('\n');
-    const prompt=`You are the lead art director for CanadianSME Small Business Podcast YouTube thumbnails. You lead the whole job: you decide every change and you direct the image model (ChatGPT / Gemini), which only paints the background scene and the guest. No mistakes are acceptable.
+    const prompt=`You are the lead art director for CanadianSME Small Business Podcast YouTube thumbnails. You lead the whole job: you decide every change and you direct the image model (ChatGPT), which only paints the background scene and the guest. No mistakes are acceptable.
 BRAND RULES (never break): the app adds the exact podcast logo top-left; the app draws the headline itself in Sora — line 1 white (1-3 words, max 16 chars), line 2 on an amber bar (1-3 words, max 18 chars); the image model must NEVER add text, letters, numbers or logos; palette navy #001A4D/#002364/#004FB8, cyan #3FB8FF, amber #F6AA32; the guest must look exactly like their photo (face, skin tone, hair, clothes); partner names only for sponsored episodes; hooks are plainspoken and honest, no hype words (game-changing, ecosystem, revolutionize, unlock), never invent numbers, say SME not SMB. Use web search if a fact needs checking.
 EPISODE: ${$('title').value}
 Guest: ${$('guest').value} · ${$('co').value}
@@ -663,7 +665,7 @@ $('recents').addEventListener('click',async e=>{const b=e.target.closest('.rec')
     runId=b.dataset.id;$('yt').value=st.yt||'';filledFor=st.yt||'';$('title').value=st.title||'';$('desc').value=st.desc||'';$('guest').value=st.guest||'';$('co').value=st.co||'';$('sponsor').checked=!!st.sponsor;$('cut').checked=!!st.cutChecked;epView();
     if(st.photo){photo=await imgFrom(st.photo);photoBox=st.photoBox||null;cut=st.cut?cutout(photo):null;$('prev').src=st.photo;$('prev').hidden=false;$('dropTxt').hidden=true;photoManual=true}
     extras=[];for(const x of (st.extras||[])){const g={name:x.name,company:x.company,src:x.src};if(x.photo){g.photo=await imgFrom(x.photo);g.url=x.photo;g.box=x.box;g.cut=x.cut?cutout(g.photo):null}extras.push(g)}renderExtras();
-    st.src?srcInfo(st.src):srcInfo(null);photoSource=st.src&&st.src.source==='drive'?'drive':'upload';markSrc();$('gpick').hidden=true;
+    st.src?srcInfo(st.src):srcInfo(null);photoSource=st.src&&['drive','fillout'].includes(st.src.source)?st.src.source:'upload';markSrc();$('gpick').hidden=true;
     concepts=await Promise.all((st.concepts||[]).map(async c=>({...c,busy:false,stage:'',ai:c.aiSrc?await imgFrom(c.aiSrc):null})));picked=st.picked??-1;stepsReset();render();showRecents(recentList);
     status(`Opened ${st.guest||'episode'} from Recents.`);window.scrollTo({top:0,behavior:'smooth'})}
   catch(err){status('Could not open that one.')}});

@@ -123,7 +123,7 @@ async function renderOnce(prompt: string, m: Img | null, refs: Img[]): Promise<{
     } catch (e: any) { errors.push("OpenAI: " + String(e?.message || e)) }
   }
   // 2) Google Gemini image ("Nano Banana")
-  const ownGemini = /^AIza/.test(String(process.env.GEMINI_API_KEY || "")) // only your own Google key; never via Netlify (credits)
+  const ownGemini = false // Gemini is OFF: ChatGPT renders everything (never the Netlify AI Gateway)
   if (ownGemini) {
     try {
       // a real Google key (AIza…) goes straight to Google, so it never spends Netlify AI Gateway credits
@@ -148,7 +148,7 @@ async function renderOnce(prompt: string, m: Img | null, refs: Img[]): Promise<{
       errors.push("Gemini: " + lastMsg)
     } catch (e: any) { errors.push("Gemini: " + String(e?.message || e)) }
   }
-  if (!process.env.OPENAI_API_KEY && !ownGemini) errors.push("Add OPENAI_API_KEY (or your own GEMINI_API_KEY starting with AIza) in Netlify.")
+  if (!process.env.OPENAI_API_KEY && !ownGemini) errors.push("Add OPENAI_API_KEY in Netlify.")
   return { error: errors.join("  |  ") }
 }
 
