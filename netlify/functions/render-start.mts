@@ -60,12 +60,18 @@ Episode: ${String(body.title || "").slice(0, 300)}
 The image model will now paint ONLY the background plate (scene + guest). Our app draws the headline, logo and name afterwards in the brand fonts, so the plate must contain no text.
 ${BRAND_RULES}
 HARD ZONES (the plate fails if broken): the top-left logo corner (left 30% x top 25%) must be plain, dark and empty — the logo sits there with NO plate behind it; the headline area (lower part of the side opposite the guest, about 55% wide x 45% tall) must be calm and dark with no objects; the guest's face must stay clear of the headline side.
+Be concise: at most 5 issues and 3 ideas, each under 25 words.
 1. List the concrete issues you see (composition, guest cut-out, lighting, clutter, how the text sits on the background, contrast, cheap or generic look).
 2. Brainstorm 3 ideas that would make it look outstanding and clearly about this episode.
 3. Write the final art direction for the image model (max 120 words): scene, objects, lighting, guest placement and treatment, and keep the headline area calm and dark so the text sits on it cleanly.
 Return ONLY JSON: {"issues":["..."],"ideas":["..."],"direction":"..."}`
     // Claude leads: it reviews and writes the art direction; ChatGPT is used only to paint the image
-    try { const r = await askClaude({ prompt: ask, images: [design, m ? String(body.photo) : ""].filter(Boolean), maxTokens: 1500 }); director = r.json && { ...r.json, by: "Claude (" + r.model + ")" } } catch {}
+    try {
+      const r = await askClaude({ prompt: ask, images: [design, m ? String(body.photo) : ""].filter(Boolean), maxTokens: 4000 })
+      director = r.json && { ...r.json, by: "Claude (" + r.model + ")" }
+      if (!director && r.text) { const mm = r.text.match(/"direction"\s*:\s*"([^"]{40,})/); if (mm) director = { issues: [], ideas: [], direction: mm[1], by: "Claude (" + r.model + ")" } }
+      if (!director) notes.push("Claude's plan could not be read; rendered from the design brief")
+    } catch (e: any) { notes.push("Claude's plan failed: " + String(e?.message || e).slice(0, 120)) }
     if (director?.direction) direction = String(director.direction).slice(0, 1500)
   }
   const prompt1 = basePrompt + (direction ? `\nArt director's plan (follow it, the hard rules above still win): ${direction}` : "")
