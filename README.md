@@ -4,6 +4,7 @@ Team login (ID + password) → paste an unlisted YouTube link → the app reads 
 
 - **✦ AI edit** — chat with Claude about any option, attach reference images / PDFs / text; Claude changes the headline, layout or colour instantly, or directs a new AI render.
 - **▶ Add to video** — sets the chosen thumbnail on the YouTube video (connect the channel once via `/api/youtube-connect`).
+- **Multiple guests** — up to 3 guests per episode (detected from the description or added by hand), each with their own photo (Drive → Fillout, or upload), shown together on every design and in AI renders.
 - **Recents** — every run is saved and can be reopened by the whole team.
 
 ## Structure

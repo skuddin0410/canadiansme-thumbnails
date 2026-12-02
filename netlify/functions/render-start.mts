@@ -30,7 +30,9 @@ export default async (req: Request) => {
   if (Array.isArray(body.refs)) body.refs = await Promise.all(body.refs.slice(0, 4).map(unstash))
   const m = asImg(body.photo)
   const design = asImg(body.design) ? String(body.design) : ""
-  const refs = (Array.isArray(body.refs) ? body.refs : []).slice(0, 4).map(asImg).filter(Boolean) as Img[]
+  // guests 2–3 (multi-guest episodes) go right after the main guest; then the user's reference images
+  const others = (Array.isArray(body.photos) ? await Promise.all(body.photos.slice(0, 2).map(unstash)) : []).map(asImg).filter(Boolean) as Img[]
+  const refs = [...others, ...((Array.isArray(body.refs) ? body.refs : []).slice(0, 4).map(asImg).filter(Boolean) as Img[])].slice(0, 6)
   const notes: string[] = []
 
   // ---------- 1) Director: ChatGPT brainstorms what is wrong and how to make it great ----------
@@ -39,7 +41,7 @@ export default async (req: Request) => {
   if (!direction && (design || m)) {
     await stage("ChatGPT is reviewing the design and planning improvements…")
     const ask = `You are the senior art director for the CanadianSME Small Business Podcast YouTube thumbnails.
-${design ? "Image 1 is the current thumbnail design." : ""}${m ? ` Image ${design ? 2 : 1} is the guest's headshot.` : ""}
+${design ? "Image 1 is the current thumbnail design." : ""}${m ? ` Image ${design ? 2 : 1} is the ${others.length ? "main " : ""}guest's headshot.` : ""}${others.length ? ` The episode has ${others.length + 1} guests in total; all of them must appear in the plate.` : ""}
 Episode: ${String(body.title || "").slice(0, 300)}
 The image model will now paint ONLY the background plate (scene + guest). Our app draws the headline, logo and name afterwards in the brand fonts, so the plate must contain no text.
 ${BRAND_RULES}

@@ -63,6 +63,12 @@ details[open] summary{margin-bottom:8px}
 .seg button{border:0;background:none;border-radius:7px;min-height:34px;font:600 13px "IBM Plex Sans",sans-serif;color:var(--mute);cursor:pointer}
 .seg button.on{background:var(--sig);color:#fff}.seg button:disabled{opacity:.6;cursor:wait}
 .src .badge.drive{background:#E3EEFB;color:var(--sig)}.src .badge.up{background:#F3EBDD;color:#7A5212}
+.extras{display:grid;gap:10px}.extras:empty{display:none}
+.xg{display:grid;grid-template-columns:64px minmax(0,1fr);gap:10px;align-items:center;border-top:1px solid var(--line);padding-top:10px}
+.xg .thumb{width:64px;height:64px;border-radius:10px;border:2px dashed var(--line);background:var(--soft) center/cover no-repeat;display:grid;place-items:center;font-size:11px;color:var(--mute);cursor:pointer;text-align:center}
+.xg .thumb.has{border-style:solid;border-color:var(--sig)}
+.xg .row2{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.xg .row2 .btn{min-height:30px;padding:4px 10px;font-size:12px}
+.xg input{padding:6px 9px;font-size:14px}.xg small{display:block;font-size:12px;color:var(--mute);margin-top:4px}
 .gpick{font-size:13px;color:var(--mute);display:grid;gap:6px;border-top:1px solid var(--line);padding-top:10px}.gpick b{color:var(--ink)}.gpick select{font-size:13px;padding:6px}
 /* recents */
 .recents{display:grid;gap:8px;max-height:430px;overflow:auto;margin:0 -4px;padding:0 4px}
@@ -175,9 +181,12 @@ details[open] summary{margin-bottom:8px}
   <section class="card"><h2>Guest headshot</h2>
     <div class="seg" id="psrc" role="tablist" aria-label="Where to take the headshot from"><button type="button" data-src="upload" class="on">Upload</button><button type="button" data-src="drive">Google Drive</button><button type="button" data-src="fillout">Fillout</button></div>
     <div class="photo"><div class="drop" id="drop" tabindex="0" role="button" aria-label="Replace the guest photo"><span id="dropTxt">Drop a photo</span><img id="prev" hidden alt="Guest headshot"></div>
-      <div class="src" id="srcinfo"><span>Upload is used by default — drop or choose the guest photo. You can also take it from Google Drive or Fillout.</span></div></div>
+      <div class="src" id="srcinfo"><span>Upload the guest photo — or we look in Google Drive, then Fillout, automatically.</span></div></div>
     <input type="file" id="file" accept="image/*" hidden>
     <div id="gpick" class="gpick" hidden></div>
+    <div id="extras" class="extras"></div>
+    <button type="button" class="btn" id="addguest">+ Add another guest</button>
+    <input type="file" id="xfile" accept="image/*" hidden>
     <label class="check"><input type="checkbox" id="cut"> Photo already has a transparent background</label>
   </section>
   <section class="card"><h2>Recents <small id="reccount"></small></h2>
@@ -275,6 +284,36 @@ function cutout(img){
   return {canvas:out,box:{x:x0/W2,y:y0/H2,w:(x1-x0+1)/W2,h:(y1-y0+1)/H2}};
 }
 let cut=null;
+// extra guests (guest 2 and 3): {name, company, photo, box, cut, src, url}
+let extras=[];
+async function prepPhoto(img){ // crop to head & shoulders, cut out the background, keep the face safe
+  let box=null,c=null,faceBox=null;
+  try{if(sample&&!$('cut').checked&&(await sample.limits()).images){
+    const r=await sample.json(['Find the main person (the podcast guest) in this image. Return ONLY JSON {"x":0-1,"y":0-1,"w":0-1,"h":0-1,"face":{"x":0-1,"y":0-1,"w":0-1,"h":0-1}} as fractions of the WHOLE image width/height: x,y,w,h is a crop around their head and shoulders: top a little above the hair, bottom at mid-chest, width about 1.4x the shoulders. Exclude any name labels, captions, logos.',img]);
+    if(r&&r.x>=0&&r.y>=0&&r.x<.9&&r.y<.9){const bx={x:+r.x,y:+r.y,w:Math.min(+r.w,1-r.x),h:Math.min(+r.h,1-r.y)};if(bx.w>.08&&bx.h>.08)box=bx;const f=r.face;if(f&&f.w>.02&&f.h>.02&&f.x>=0&&f.y>=0)faceBox={x:+f.x,y:+f.y,w:+f.w,h:+f.h}}}}catch(e){}
+  if(!$('cut').checked){c=cutout(img);
+    if(c){const pb=box||c.box;const fb=faceBox||{x:pb.x+pb.w*.3,y:pb.y+pb.h*.08,w:pb.w*.4,h:pb.h*.3};
+      const cv=c.canvas,cx=cv.getContext('2d',{willReadFrequently:true});const X=Math.max(0,Math.floor(fb.x*cv.width)),Y=Math.max(0,Math.floor(fb.y*cv.height)),Wd=Math.max(1,Math.min(cv.width-X,Math.floor(fb.w*cv.width))),Hd=Math.max(1,Math.min(cv.height-Y,Math.floor(fb.h*cv.height)));
+      const d=cx.getImageData(X,Y,Wd,Hd).data;let on=0;for(let i=3;i<d.length;i+=4)if(d[i]>128)on++;if(on/(d.length/4)<.85)c=null}
+    if(c&&!box){const b=c.box;box={x:Math.max(0,b.x-b.w*.04),y:Math.max(0,b.y-.03),w:Math.min(1,b.w*1.08),h:1-Math.max(0,b.y-.03)}}}
+  return {box,cut:c}}
+function renderExtras(){try{epView()}catch(_){}$('extras').innerHTML=extras.map((g,k)=>`<div class="xg" data-k="${k}"><div class="thumb${g.photo?' has':''}" data-x="up" title="Upload a photo" style="${g.url?`background-image:url('${g.url}')`:''}">${g.photo?'':'Add photo'}</div>
+  <div><input data-x="name" value="${esc(g.name||'')}" placeholder="Guest ${k+2} full name" aria-label="Guest ${k+2} name"><small>${g.photo?esc(g.src||'Photo added'):g.busy?'Looking for the photo…':'No photo yet'}</small>
+  <div class="row2"><button type="button" class="btn" data-x="find">Find photo</button><button type="button" class="btn" data-x="up">Upload</button><button type="button" class="btn" data-x="del">Remove</button></div></div></div>`).join('');
+  $('addguest').hidden=extras.length>=2}
+async function setExtraPhoto(k,img,url,src){const g=extras[k];if(!g)return;g.photo=img;g.url=url;g.src=src;const p=await prepPhoto(img);g.box=p.box;g.cut=p.cut;renderExtras();redraw();saveRun()}
+async function findExtraPhoto(k){const g=extras[k];if(!g||!g.name.trim())return false;g.busy=true;renderExtras();
+  for(const src of ['drive','fillout']){try{const q=new URLSearchParams({name:g.name.trim(),company:g.company||$('co').value,title:$('title').value,desc:$('desc').value.slice(0,1200),source:src});
+    const pr=await fetch('/api/guest-photo?'+q);const pj=await pr.json();if(pr.ok&&pj.dataUrl){const img=await imgFrom(pj.dataUrl);g.busy=false;await setExtraPhoto(k,img,pj.dataUrl,(src==='drive'?'Google Drive':'Fillout')+' · '+(pj.matchedName||''));status(`Guest ${k+2}: photo found in ${src==='drive'?'Google Drive':'Fillout'}.`);return true}}catch(e){}}
+  g.busy=false;renderExtras();status(`Guest ${k+2}: no photo found — upload one.`);return false}
+let xUp=-1;
+$('addguest').onclick=()=>{if(extras.length<2){extras.push({name:'',company:''});renderExtras();const i=document.querySelector(`.xg[data-k="${extras.length-1}"] input`);i&&i.focus()}};
+$('extras').addEventListener('click',e=>{const b=e.target.closest('[data-x]');if(!b||b.tagName==='INPUT')return;const k=+b.closest('.xg').dataset.k;
+  if(b.dataset.x==='up'){xUp=k;$('xfile').click()}else if(b.dataset.x==='find')findExtraPhoto(k);else if(b.dataset.x==='del'){extras.splice(k,1);renderExtras();redraw();saveRun()}});
+$('extras').addEventListener('input',e=>{if(e.target.dataset.x==='name'){const k=+e.target.closest('.xg').dataset.k;extras[k].name=e.target.value;redraw()}});
+$('xfile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f||xUp<0)return;const {img,url}=await loadImg(f);await setExtraPhoto(xUp,img,url,'Uploaded')};
+function guestsWithPhotos(){return [{photo,box:photoBox,cut},...extras.filter(g=>g.photo).map(g=>({photo:g.photo,box:g.box,cut:g.cut}))].filter(g=>g.photo)}
+function guestNames(){return [$('guest').value.trim(),...extras.map(g=>g.name.trim())].filter(Boolean)}
 async function setPhoto(file,auto){if(!auto){photoManual=true;photoSource='upload';markSrc();$('gpick').hidden=true;srcInfo(null)}
   const {img,url}=await loadImg(file);photo=img;photoBox=null;cut=null;let faceBox=null;
   $('prev').src=url;$('prev').hidden=false;$('dropTxt').hidden=true;
@@ -346,7 +385,7 @@ const STEPS=['video','guest','photo','hooks','design'];
 function step(k,done){const n=STEPS.indexOf(k);document.querySelectorAll('#steps li').forEach((li,i)=>{li.classList.toggle('done',done?i<=n:i<n);li.classList.toggle('on',!done&&i===n)})}
 function stepsReset(){document.querySelectorAll('#steps li').forEach(li=>li.classList.remove('on','done'))}
 function epView(){const t=$('title').value.trim(),g=$('guest').value.trim(),co=$('co').value.trim();
-  $('epview').innerHTML=t||g?`<p class="ttl">${esc(t||'Untitled episode')}</p><p class="who">${g?'Guest <b>'+esc(g)+'</b>':''}${co?' · '+esc(co):''}</p>`:'<p class="empty-ep">Paste a link to start.</p>'}
+  $('epview').innerHTML=t||g?`<p class="ttl">${esc(t||'Untitled episode')}</p><p class="who">${g?(extras.length?'Guests ':'Guest ')+'<b>'+esc([g,...extras.map(x=>x.name).filter(Boolean)].join(', '))+'</b>':''}${co?' · '+esc(co):''}</p>`:'<p class="empty-ep">Paste a link to start.</p>'}
 ['title','guest','co'].forEach(k=>$(k).addEventListener('input',epView));
 let filledFor='',filling=null;
 function autoFill(){if(!filling)filling=doFill().finally(()=>filling=null);return filling}
@@ -357,13 +396,14 @@ async function doFill(){
   if(!r.ok){status(v.error||'Could not read that video.');return false}
   $('title').value=v.title||'';$('desc').value=v.description||'';$('guest').value='';$('co').value='';filledFor=url;
   // new episode: forget the previous guest's photo; an upload choice falls back to Fillout
-  photo=null;cut=null;photoBox=null;photoManual=false;markSrc();$('prev').hidden=true;$('dropTxt').hidden=false;$('gpick').hidden=true;$('srcinfo').innerHTML='<span>Upload the guest photo — or we look in Google Drive, then Fillout, automatically.</span>';
+  photo=null;cut=null;photoBox=null;photoManual=false;extras=[];renderExtras();markSrc();$('prev').hidden=true;$('dropTxt').hidden=false;$('gpick').hidden=true;$('srcinfo').innerHTML='<span>Upload the guest photo — or we look in Google Drive, then Fillout, automatically.</span>';
   if(v.partial){$('det').open=true;$('more').open=true}
   epView();step('guest');status('Finding the guest…');
-  try{const g=await sample.json(`From this podcast episode, return ONLY JSON {"guest":"full name of the guest (not the host)","company":"guest's company"}.\nTitle: ${v.title}\nDescription: ${String(v.description).slice(0,3000)}`,{modelTier:'quick'});
-    if(g){$('guest').value=g.guest||'';$('co').value=g.company||''}}catch(e){}
+  try{const g=await sample.json(`From this podcast episode, return ONLY JSON {"guests":[{"name":"full name","company":"their company"}]} listing every GUEST (not the host or interviewer), main guest first, at most 3. Also include "guest" and "company" for the main guest.\nTitle: ${v.title}\nDescription: ${String(v.description).slice(0,3000)}`,{modelTier:'quick'});
+    if(g){const list=Array.isArray(g.guests)&&g.guests.length?g.guests:[{name:g.guest,company:g.company}];$('guest').value=list[0].name||g.guest||'';$('co').value=list[0].company||g.company||'';extras=list.slice(1,3).filter(x=>x&&x.name).map(x=>({name:String(x.name),company:String(x.company||'')}));renderExtras()}}catch(e){}
   epView();
   if($('guest').value&&!photoManual){if(photoSource==='upload'){if(!(await findPhoto('drive')))await findPhoto('fillout')}else await findPhoto(photoSource)}
+  for(let k=0;k<extras.length;k++)if(!extras[k].photo)await findExtraPhoto(k);
   return true;
 }
 let photoManual=false,photoSource='upload';
@@ -404,18 +444,19 @@ $('gen').onclick=async e=>{
 
 // ---------- cards ----------
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-function photoForAI(){if(!photo)return null;const b=photoBox||{x:0,y:0,w:1,h:1};const sw=b.w*photo.width,sh=b.h*photo.height;const k=Math.min(1,900/Math.max(sw,sh));const c=document.createElement('canvas');c.width=Math.round(sw*k);c.height=Math.round(sh*k);c.getContext('2d').drawImage(photo,b.x*photo.width,b.y*photo.height,sw,sh,0,0,c.width,c.height);let q=.85,u;do{u=c.toDataURL('image/jpeg',q);q-=.1}while(u.length>200000&&q>.3);return u}
+function photoForAI(g){g=g||{photo,box:photoBox};const p=g.photo;if(!p)return null;const b=g.box||{x:0,y:0,w:1,h:1};const sw=b.w*p.width,sh=b.h*p.height;const k=Math.min(1,900/Math.max(sw,sh));const c=document.createElement('canvas');c.width=Math.round(sw*k);c.height=Math.round(sh*k);c.getContext('2d').drawImage(p,b.x*p.width,b.y*p.height,sw,sh,0,0,c.width,c.height);let q=.85,u;do{u=c.toDataURL('image/jpeg',q);q-=.1}while(u.length>200000&&q>.3);return u}
 function aiPrompt(c,extra,nrefs){
+  const ng=guestsWithPhotos().length;
   const left=c.layout==='left'||c.layout==='quote';
   const guest=left?'LEFT':'RIGHT',free=left?'RIGHT':'LEFT';
   return `Create a 16:9 YouTube thumbnail BACKGROUND PLATE (scene + guest only) for the CanadianSME Small Business Podcast (Canadian small-business audience).
-Guest: use the person in the attached photo on the ${guest} side (about 40% of the width), cut out cleanly, from mid-chest up, head large (about 45% of the image height), soft blue rim light. Keep the face, hair, skin tone and clothing exactly as in the photo. Remove the original photo background.
+${ng>1?`Guests: the ${ng} people in the first ${ng} attached photos, side by side as a group on the ${guest} side (main guest from photo 1 in front and centre), each`:`Guest: use the person in the attached photo on the ${guest} side (about 40% of the width),`} cut out cleanly, from mid-chest up, head large (about 45% of the image height), soft blue rim light. Keep the face, hair, skin tone and clothing exactly as in the photo. Remove the original photo background.
 Background: ${c.scene||'a cinematic 3D scene that visualises the episode topic'}. Dark navy to royal blue palette (#001A4D, #002364, #004FB8) with glowing cyan (#3FB8FF) and warm amber (#F6AA32) accents, light flares, glowing particles, depth of field, soft haze; high-end 3D render; the scene continues behind the guest.
 Composition: put the topic objects in the middle and upper part of the ${free} side. Keep the lower ${free} area (about 55% of the width x 45% of the height) calm, dark and uncluttered — our headline is placed there afterwards. Keep the top-left corner (about 25% x 18%) plain and dark for our logo.
 ABSOLUTELY NO TEXT: no letters, words, numbers, captions, signs, screens with writing, labels, logos or watermarks anywhere in the image.
 Episode topic: ${$('title').value}${extra?`
 Art direction from the editor (follow closely): ${extra}`:''}${nrefs?`
-The first attached image is the guest. The other ${nrefs} attached image(s) are references for style, mood or objects only — never copy their text, logos or people.`:''}`}
+The first ${ng>1?ng+' attached images are the guests':'attached image is the guest'}. The other ${nrefs} attached image(s) are references for style, mood or objects only — never copy their text, logos or people.`:''}`}
 function cardOf(i){return document.querySelector(`.proof[data-i="${i}"]`)}
 function setBusy(i,on){const c=concepts[i];if(c)c.busy=on;const el=cardOf(i);el&&el.classList.toggle('busy',on);if(chatIdx===i)$('chatprev').classList.toggle('busy',on)}
 function designForAI(i){const cv=cardOf(i)&&cardOf(i).querySelector('canvas');if(!cv)return null;try{const k=Math.min(1,1280/cv.width);const t=document.createElement('canvas');t.width=Math.round(cv.width*k);t.height=Math.round(cv.height*k);t.getContext('2d').drawImage(cv,0,0,t.width,t.height);return t.toDataURL('image/jpeg',.82)}catch(e){return null}}
@@ -425,7 +466,7 @@ function aiInfo(c){const d=c.aiDirector,r=c.aiReview;
   return `<details class="aiinfo"><summary>${head}</summary>${d?`<p><b>Issues ChatGPT saw</b></p>${li(d.issues)}<p><b>Ideas</b></p>${li(d.ideas)}${d.direction?`<p><b>Direction given to the image model</b><br>${esc(d.direction)}</p>`:''}`:''}${r&&!r.error?`<p><b>Claude's check of the final thumbnail</b></p>${li(r.issues&&r.issues.length?r.issues:['No problems found'])}${r.history?`<p>${esc(r.history)}</p>`:''}`:''}</details>`}
 function setStage(i,t){const c=concepts[i];if(!c)return;c.stage=t;const w=cardOf(i)&&cardOf(i).querySelector('.cvwrap');if(w)w.dataset.stage=t;status(`Option ${i+1}: ${t}`)}
 async function renderJob(i,c,extra,refs,direction){const design=designForAI(i);const id=newId();let last='';
-  const r=await fetch('/api/render',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id,prompt:aiPrompt(c,extra,(refs||[]).length),photo:await stash(photoForAI()),design:direction?'':await stash(design),direction:direction||'',title:$('title').value,refs:refs||[]})});
+  const r=await fetch('/api/render',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id,prompt:aiPrompt(c,extra,(refs||[]).length),photo:await stash(photoForAI()),photos:await Promise.all(extras.filter(g=>g.photo).map(g=>stash(photoForAI(g)))),design:direction?'':await stash(design),direction:direction||'',title:$('title').value,refs:refs||[]})});
   if(r.status===401){showLogin();throw new Error('Please sign in again.')}
   if(r.status!==202&&!r.ok)throw new Error('Could not start the render ('+r.status+')');
   await new Promise(z=>setTimeout(z,12000));
@@ -435,8 +476,8 @@ async function renderJob(i,c,extra,refs,direction){const design=designForAI(i);c
   throw new Error('The render took too long.')}
 function smallJpeg(c,w){const cv=document.createElement('canvas');cv.width=W;cv.height=H;draw(cv,c);const t=document.createElement('canvas');t.width=w;t.height=Math.round(w*H/W);t.getContext('2d').drawImage(cv,0,0,t.width,t.height);return t.toDataURL('image/jpeg',.82)}
 async function reviewFinal(c){ // Claude looks at the FINAL thumbnail (our headline + logo on top), small JPEG so it always fits
-  const guest=photoForAI();const q=await window.__askClaude(`You are the strict senior designer signing off a CanadianSME Small Business Podcast YouTube thumbnail before it goes live.
-Image 1 is the FINAL thumbnail: an AI-painted background with the guest, plus our own headline and logo drawn on top by the app.${guest?' Image 2 is the real guest photo.':''}
+  const guest=photoForAI();const others=extras.filter(g=>g.photo).map(g=>photoForAI(g));const q=await window.__askClaude(`You are the strict senior designer signing off a CanadianSME Small Business Podcast YouTube thumbnail before it goes live.
+Image 1 is the FINAL thumbnail: an AI-painted background with the guest${others.length?'s':''}, plus our own headline and logo drawn on top by the app.${guest?` Images 2${others.length?'–'+(2+others.length):''} are the real guest photo${others.length?'s':''}; every guest must appear and look like their photo.`:''}
 Brand rules: logo top-left on its flat navy plate with clear space; headline in Sora on a flat Ink plate + an amber band; no Brand Red anywhere except the logo roundel; premium, editorial, real — not cartoonish.
 HARD FAIL (pass=false) if ANY of these is true:
 1. Any object, glow, person or busy detail touches or sits right next to the logo plate in the top-left corner.
@@ -445,7 +486,7 @@ HARD FAIL (pass=false) if ANY of these is true:
 4. The guest doesn't look like the real photo, or has a distorted face, eyes, teeth, glasses, ears, hands or extra limbs; or a cut-out halo/patch.
 5. Red/garish colours in the scene, or a cheap/stock/cartoon look; or the scene has nothing to do with the episode: ${$('title').value}.
 Be picky — say exactly what and where. The image model can only repaint the background and the guest; it cannot change our headline or logo.
-Return ONLY JSON: {"pass":true|false,"score":1-10,"issues":["short, specific issue with location"],"fix":"precise instructions for the image model to fix every issue (empty if pass)"}`,{images:[smallJpeg(c,1024),guest].filter(Boolean)});
+Return ONLY JSON: {"pass":true|false,"score":1-10,"issues":["short, specific issue with location"],"fix":"precise instructions for the image model to fix every issue (empty if pass)"}`,{images:[smallJpeg(c,1024),guest,...others].filter(Boolean)});
   if(!q||!q.json)throw new Error('Claude returned no verdict');return q.json}
 async function aiRenderIdx(i,extra,refs){const c=concepts[i];if(!c||!photo)return false;setBusy(i,true);setStage(i,'ChatGPT is reviewing the design and planning improvements…');
   try{
@@ -607,6 +648,7 @@ async function doSave(){try{
   const preview=jpeg(cv,400,225,.8);
   const state={yt:$('yt').value,title:$('title').value,desc:$('desc').value,guest:$('guest').value,co:$('co').value,sponsor:$('sponsor').checked,cutChecked:$('cut').checked,
     picked,photoBox,cut:!!cut,src:lastSrc,photo:photo?jpeg(photo,1400,1400,.88):null,
+    extras:extras.filter(g=>g.photo||g.name).map(g=>({name:g.name,company:g.company||'',src:g.src||'',photo:g.photo?jpeg(g.photo,1000,1000,.86):null,box:g.box||null,cut:!!g.cut})),
     concepts:concepts.map(c=>({...c,ai:null,busy:false,stage:'',aiSrc:c.ai?jpeg(c.ai,1280,1280,.86):null}))};
   const r=await fetch('/api/recents',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id:runId,meta:{title:$('title').value,guest:$('guest').value,company:$('co').value,url:$('yt').value,options:concepts.length,ai:concepts.filter(c=>c.ai).length,picked:picked>=0},preview,state})});
   if(r.ok){const j=await r.json();showRecents(j.items||[])}
@@ -620,6 +662,7 @@ $('recents').addEventListener('click',async e=>{const b=e.target.closest('.rec')
   try{const r=await fetch('/api/recents?id='+encodeURIComponent(b.dataset.id));if(!r.ok)throw 0;const st=(await r.json()).state;await fontsReady;
     runId=b.dataset.id;$('yt').value=st.yt||'';filledFor=st.yt||'';$('title').value=st.title||'';$('desc').value=st.desc||'';$('guest').value=st.guest||'';$('co').value=st.co||'';$('sponsor').checked=!!st.sponsor;$('cut').checked=!!st.cutChecked;epView();
     if(st.photo){photo=await imgFrom(st.photo);photoBox=st.photoBox||null;cut=st.cut?cutout(photo):null;$('prev').src=st.photo;$('prev').hidden=false;$('dropTxt').hidden=true;photoManual=true}
+    extras=[];for(const x of (st.extras||[])){const g={name:x.name,company:x.company,src:x.src};if(x.photo){g.photo=await imgFrom(x.photo);g.url=x.photo;g.box=x.box;g.cut=x.cut?cutout(g.photo):null}extras.push(g)}renderExtras();
     st.src?srcInfo(st.src):srcInfo(null);photoSource=st.src?(st.src.source||'fillout'):'upload';markSrc();$('gpick').hidden=true;
     concepts=await Promise.all((st.concepts||[]).map(async c=>({...c,busy:false,stage:'',ai:c.aiSrc?await imgFrom(c.aiSrc):null})));picked=st.picked??-1;stepsReset();render();showRecents(recentList);
     status(`Opened ${st.guest||'episode'} from Recents.`);window.scrollTo({top:0,behavior:'smooth'})}
@@ -658,13 +701,13 @@ function logoAndPartner(ctx,c){
 function bar(ctx,x,y,w,h,col,tilt=0){ctx.save();ctx.translate(x,y);ctx.rotate(tilt);ctx.fillStyle=col;ctx.beginPath();ctx.moveTo(h*.32,0);ctx.lineTo(w,0);ctx.lineTo(w-h*.32,h);ctx.lineTo(0,h);ctx.closePath();ctx.shadowColor='rgba(0,0,0,.35)';ctx.shadowBlur=18;ctx.shadowOffsetY=6;ctx.fill();ctx.restore()}
 function shadowText(ctx,t,x,y,col='#fff'){ctx.save();ctx.shadowColor='rgba(0,6,25,.55)';ctx.shadowBlur=24;ctx.shadowOffsetY=6;ctx.fillStyle=col;ctx.fillText(t,x,y);ctx.restore()}
 // guest sprite: cut-out with white rim + glow, or a soft-faded photo when the background could not be removed
-function sprite(maxH,maxW,rim=true){
-  const src=cut?cut.canvas:photo;const b=photoBox||{x:0,y:0,w:1,h:1};const sx=b.x*src.width,sy=b.y*src.height,sw=b.w*src.width,sh=b.h*src.height;
+function sprite(maxH,maxW,rim=true,g){
+  g=g||{photo,box:photoBox,cut};const src=g.cut?g.cut.canvas:g.photo;const b=g.box||{x:0,y:0,w:1,h:1};const sx=b.x*src.width,sy=b.y*src.height,sw=b.w*src.width,sh=b.h*src.height;
   let dh=maxH,dw=dh*sw/sh;if(dw>maxW){dw=maxW;dh=dw*sh/sw}dw=Math.round(dw);dh=Math.round(dh);
   const pad=14,off=document.createElement('canvas');off.width=dw+pad*2;off.height=dh+pad;const o=off.getContext('2d');
   const body=document.createElement('canvas');body.width=dw;body.height=dh;const bx=body.getContext('2d');
   bx.filter='brightness(1.07) contrast(1.12) saturate(1.1)';bx.drawImage(src,sx,sy,sw,sh,0,0,dw,dh);bx.filter='none';
-  const isCut=!!cut||$('cut').checked;
+  const isCut=!!g.cut||$('cut').checked;
   if(isCut&&!rim){o.drawImage(body,pad,pad)}
   else if(isCut){ // white rim
     const sil=document.createElement('canvas');sil.width=dw;sil.height=dh;const sx2=sil.getContext('2d');sx2.drawImage(body,0,0);sx2.globalCompositeOperation='source-in';sx2.fillStyle='#fff';sx2.fillRect(0,0,dw,dh);
@@ -682,10 +725,16 @@ function sprite(maxH,maxW,rim=true){
 }
 function placeGuest(ctx,cx,maxH,maxW,glow,rim=true){
   if(!photo){ctx.save();ctx.fillStyle='rgba(255,255,255,.07)';ctx.beginPath();ctx.arc(cx,330,150,0,7);ctx.fill();ctx.fillRect(cx-210,470,420,260);ctx.fillStyle='rgba(255,255,255,.55)';ctx.font='600 24px "IBM Plex Sans"';ctx.textAlign='center';ctx.fillText('Add guest photo',cx,340);ctx.restore();return}
-  const s=sprite(maxH,maxW,rim);const x=Math.round(Math.max(cx-s.w/2,-10)),xx=Math.min(x,W-s.w+14),y=H-s.h+6;
-  ctx.save();ctx.shadowColor=glow||'rgba(34,143,207,.8)';ctx.shadowBlur=70;ctx.drawImage(s.cv,xx,y);ctx.restore();
-  ctx.save();ctx.shadowColor='rgba(0,0,0,.45)';ctx.shadowBlur=30;ctx.shadowOffsetX=-12;ctx.drawImage(s.cv,xx,y);ctx.restore();
+  const gs=guestsWithPhotos(),n=gs.length;
+  // one guest: as before. 2–3 guests: side by side in the same zone, main guest in front and centre
+  const scale=n===1?1:n===2?.86:.76,each=n===1?maxW:maxW*(n===2?.66:.52),spread=n===1?0:maxW*(n===2?.46:.36);
+  const order=n===1?[0]:n===2?[1,0]:[1,2,0];const pos=n===1?[0]:n===2?[-.5,.5]:[0,-1,1];
+  for(const k of order){const s=sprite(maxH*scale,each,rim,gs[k]);const c=cx+(n===1?0:(n===2?pos[k]:pos[k])*spread);
+    const x=Math.round(Math.max(c-s.w/2,-10)),xx=Math.min(x,W-s.w+14),y=H-s.h+6;
+    ctx.save();ctx.shadowColor=glow||'rgba(34,143,207,.8)';ctx.shadowBlur=70;ctx.drawImage(s.cv,xx,y);ctx.restore();
+    ctx.save();ctx.shadowColor='rgba(0,0,0,.45)';ctx.shadowBlur=30;ctx.shadowOffsetX=-12;ctx.drawImage(s.cv,xx,y);ctx.restore()}
 }
+
 // topic visual inside a glossy 3D badge so it reads as an object, not clip-art
 function badge(ctx,m,x,y,r,acc){
   ctx.save();ctx.shadowColor='rgba(0,0,0,.5)';ctx.shadowBlur=40;ctx.shadowOffsetY=16;
@@ -695,7 +744,7 @@ function badge(ctx,m,x,y,r,acc){
   motif(ctx,m,x,y+r*.04,r*1.35,acc);
 }
 function arrow(ctx,x1,y1,x2,y2,col){ctx.save();ctx.strokeStyle=col;ctx.fillStyle=col;ctx.lineWidth=11;ctx.lineCap='round';ctx.shadowColor='rgba(0,0,0,.35)';ctx.shadowBlur=12;const mx=(x1+x2)/2,my=Math.min(y1,y2)-90;ctx.beginPath();ctx.moveTo(x1,y1);ctx.quadraticCurveTo(mx,my,x2,y2);ctx.stroke();const a=Math.atan2(y2-my,x2-mx);ctx.beginPath();ctx.moveTo(x2+Math.cos(a)*14,y2+Math.sin(a)*14);ctx.lineTo(x2+Math.cos(a+2.5)*38,y2+Math.sin(a+2.5)*38);ctx.lineTo(x2+Math.cos(a-2.5)*38,y2+Math.sin(a-2.5)*38);ctx.closePath();ctx.fill();ctx.restore()}
-function nameTag(ctx,x,y){const n=$('guest').value.trim().toUpperCase();if(!n)return;ctx.save();ctx.font='700 24px "IBM Plex Sans"';const w=ctx.measureText(n).width;ctx.fillStyle='rgba(0,10,35,.55)';ctx.fillRect(x,y-30,w+36,44);ctx.fillStyle=AMBER;ctx.fillRect(x,y-30,6,44);ctx.fillStyle='#fff';ctx.fillText(n,x+20,y);ctx.restore()}
+function nameTag(ctx,x,y){const n=guestNames().join(' & ').toUpperCase();if(!n)return;ctx.save();ctx.font='700 24px "IBM Plex Sans"';const w=ctx.measureText(n).width;ctx.fillStyle='rgba(0,10,35,.55)';ctx.fillRect(x,y-30,w+36,44);ctx.fillStyle=AMBER;ctx.fillRect(x,y-30,6,44);ctx.fillStyle='#fff';ctx.fillText(n,x+20,y);ctx.restore()}
 function motif(ctx,m,x,y,s,acc,neon){
   ctx.save();ctx.translate(x,y);ctx.scale(s/200,s/200);
   const gold=ctx.createLinearGradient(0,-100,0,100);gold.addColorStop(0,'#FFE08A');gold.addColorStop(1,'#E39B1E');
