@@ -538,9 +538,11 @@ function render(){
   ${c.layout==='quote'?`<label>Quote<input data-k="quote" value="${esc(c.quote)}"></label>`:''}
   <details><summary>Visual &amp; colour</summary><div class="row"><label>Visual<select data-k="motif">${MOTIFS.map(m=>`<option${m===c.motif?' selected':''}>${m}</option>`).join('')}</select></label>
   <label>Topic colour<select data-k="accent">${Object.keys(ACC).map(a=>`<option${a===c.accent?' selected':''}>${a}</option>`).join('')}</select></label></div></details>
-  ${c.aiErr?`<p class="why" style="color:#B3261E">AI enhance failed: ${esc(c.aiErr.slice(0,160))}</p>`:''}${c.ai?aiInfo(c):''}<div class="acts">${window.__HOSTED?(c.ai?'':'<button class="btn pri" data-a="enh">✦ Enhance</button>')+'<button class="btn" data-a="chat">✦ AI edit</button>':''}<button class="btn${i===picked?' pri':''}" data-a="pick">${i===picked?'✓ Picked':'Pick'}</button><button class="btn" data-a="dl">Download</button>${window.__HOSTED?'<button class="btn" data-a="yt">▶ Add to video</button>':''}</div></div></article>`).join('');
+  ${c.aiErr?`<p class="why" style="color:#B3261E">AI enhance failed: ${esc(c.aiErr.slice(0,160))}</p>`:''}${c.ai?aiInfo(c):''}<div class="acts">${window.__HOSTED?(c.ai?'':'<button class="btn pri" data-a="enh">✦ Enhance</button>')+'<button class="btn" data-a="chat">✦ AI edit</button>':''}<button class="btn" data-a="dl">Download</button>${window.__HOSTED?`<button class="btn${i===picked?' pri':''}" data-a="yt">${i===picked?'✓ On YouTube':'▶ Add to video'}</button>`:''}</div></div></article>`).join('');
   redraw();
 }
+// the option that is used (added to YouTube or downloaded) is remembered so its visual isn't repeated next time
+function rememberUsed(c){if(!c)return;hist.push(c.motif);hist=hist.slice(-30);store.set('tt_hist',hist);if(c.scene){sceneHist.push(String(c.scene).slice(0,160));sceneHist=sceneHist.slice(-12);store.set('tt_scenes',sceneHist)}showHist()}
 function skeletons(n){$('reshead').textContent='Designing…';$('proofs').innerHTML=Array.from({length:n},()=>'<div class="skel"><div></div><p></p></div>').join('')}
 $('viewbar').addEventListener('click',e=>{const vbtn=e.target.closest('button');if(!vbtn)return;const v=vbtn.dataset.v;$('proofs').className='proofs'+(v?' '+v:'');try{localStorage.setItem('tt_view',v)}catch(_){}markView()});
 $('proofs').addEventListener('input',e=>{const card=e.target.closest('.proof');if(!card||!e.target.dataset.k)return;const c=concepts[+card.dataset.i];let v=e.target.value;if(e.target.dataset.k!=='quote'&&e.target.tagName==='INPUT')v=v.toUpperCase();c[e.target.dataset.k]=v;draw(card.querySelector('canvas'),c)});
@@ -550,9 +552,8 @@ $('proofs').addEventListener('click',async e=>{
   if(b.dataset.a==='chat'){openChat(i);return}
   if(b.dataset.a==='enh'){if(!photo){status('Add the guest photo first.');return}if(c.busy)return;status(`Enhancing option ${i+1}: ChatGPT reviews it, the AI renders, Claude checks the result — about 2–4 minutes…`);aiRenderIdx(i).then(r=>status(r&&!r.error?`Option ${i+1} enhanced (${r.model}). Open ✦ AI edit to refine it.`:'Enhance failed: '+(r&&r.error||'unknown')));return}
   if(b.dataset.a==='yt'){addToVideo(i,b);return}
-  if(b.dataset.a==='pick'){picked=i;hist.push(c.motif);hist=hist.slice(-30);store.set('tt_hist',hist);if(c.scene){sceneHist.push(String(c.scene).slice(0,160));sceneHist=sceneHist.slice(-12);store.set('tt_scenes',sceneHist)}showHist();render();saveRun();status(`Option ${i+1} picked and saved to Recents.`)}
   if(b.dataset.a==='dl'&&!fontsOK){status('Brand fonts are not loaded — reload the page before downloading.');return}
-  if(b.dataset.a==='dl'){const cv=b.closest('.proof').querySelector('canvas');const blob=await new Promise(r=>cv.toBlob(r,'image/png'));
+  if(b.dataset.a==='dl'){rememberUsed(c);const cv=b.closest('.proof').querySelector('canvas');const blob=await new Promise(r=>cv.toBlob(r,'image/png'));
     const name=(($('guest').value||'thumbnail')+'-'+(i+1)+'-'+c.layout).replace(/[^a-z0-9]+/gi,'-').toLowerCase()+'.png';
     if(downloads){try{await downloads.save({filename:name,data:blob});status('Saved '+name)}catch(err){status('Download was cancelled.')}}else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();status('Saved '+name)}}});
 function markView(){const v=($('proofs').className.split(' ')[1])||'';document.querySelectorAll('#viewbar button').forEach(x=>x.classList.toggle('on',x.dataset.v===v))}
@@ -625,7 +626,7 @@ async function addToVideo(i,btn){const url=$('yt').value.trim();if(!url){status(
     if(j.needsConnect){status('Connect the CanadianSME YouTube channel first — a Google window is opening. Then click ▶ Add to video again.');window.open('/api/youtube-connect','_blank');return}
     if(r.status===401){showLogin();return}
     if(!r.ok)throw new Error(j.error||('YouTube '+r.status));
-    picked=i;render();saveRun();status(`Done — option ${i+1} is now the thumbnail on YouTube${j.channel?' ('+j.channel+')':''}. It can take a few minutes to show everywhere.`)}
+    picked=i;rememberUsed(concepts[i]);render();saveRun();status(`Done — option ${i+1} is now the thumbnail on YouTube${j.channel?' ('+j.channel+')':''}. It can take a few minutes to show everywhere.`)}
   catch(e){status('Could not add to video: '+e.message)}
   finally{btn.disabled=false;btn.textContent=old}}
 
