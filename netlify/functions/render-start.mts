@@ -39,7 +39,7 @@ export default async (req: Request) => {
   if (body.mode === "portrait") {
     if (!m) { await store.set(id, JSON.stringify({ status: "error", error: "No guest photo" })); return }
     await stage("ChatGPT is preparing a clean studio portrait…")
-    const p = `Studio portrait of the person in the attached photo, for a YouTube thumbnail cut-out.
+    const p = `Studio portrait of the main person in the centre of the attached photo, for a YouTube thumbnail cut-out (if anyone else is partly visible, leave them out).
 Keep it unmistakably the SAME person: same face, features, skin tone, hair, glasses and age. Keep the SAME clothes exactly (same garment, colour and pattern) — never change the outfit.
 Expression: a warm, natural, friendly smile. Head and shoulders to mid-chest, facing the camera or slightly turned, centred, with space above the head.
 Clean, even, flattering studio lighting; sharp, high-resolution detail; no glow, halo or rim light.
