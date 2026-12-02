@@ -292,7 +292,7 @@ function whoToPick(name){return name?` The guest is ${name}. Many of our photos 
 async function prepPhoto(img,name){ // crop to head & shoulders, cut out the background, keep the face safe
   let box=null,c=null,faceBox=null;
   try{if(sample&&!$('cut').checked&&(await sample.limits()).images){
-    const r=await sample.json(['Find the main person (the podcast guest) in this image. Return ONLY JSON {"x":0-1,"y":0-1,"w":0-1,"h":0-1,"face":{"x":0-1,"y":0-1,"w":0-1,"h":0-1}} as fractions of the WHOLE image width/height: x,y,w,h is a crop around their head and shoulders: top a little above the hair, bottom at mid-chest, width about 1.4x the shoulders. Exclude any name labels, captions, logos.'+whoToPick(name),img]);
+    const r=await sample.json('Find the main person (the podcast guest) in this image. Return ONLY JSON {"x":0-1,"y":0-1,"w":0-1,"h":0-1,"face":{"x":0-1,"y":0-1,"w":0-1,"h":0-1}} as fractions of the WHOLE image width/height: x,y,w,h is a crop around their head and shoulders: top a little above the hair, bottom at mid-chest, width about 1.4x the shoulders. Exclude any name labels, captions, logos.'+whoToPick(name),{images:[img],modelTier:'quick'});
     if(r&&r.x>=0&&r.y>=0&&r.x<.9&&r.y<.9){const bx={x:+r.x,y:+r.y,w:Math.min(+r.w,1-r.x),h:Math.min(+r.h,1-r.y)};if(bx.w>.08&&bx.h>.08)box=bx;const f=r.face;if(f&&f.w>.02&&f.h>.02&&f.x>=0&&f.y>=0)faceBox={x:+f.x,y:+f.y,w:+f.w,h:+f.h}}}}catch(e){}
   if(!$('cut').checked){c=cutout(img);
     if(c){const pb=box||c.box;const fb=faceBox||{x:pb.x+pb.w*.3,y:pb.y+pb.h*.08,w:pb.w*.4,h:pb.h*.3};
