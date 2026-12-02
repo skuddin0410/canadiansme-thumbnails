@@ -179,9 +179,9 @@ details[open] summary{margin-bottom:8px}
     <label class="check"><input type="checkbox" id="sponsor"> Sponsored episode (show partner beside logo)</label>
   </section>
   <section class="card"><h2>Guest headshot</h2>
-    <div class="seg" id="psrc" role="tablist" aria-label="Where to take the headshot from"><button type="button" data-src="upload" class="on">Upload</button><button type="button" data-src="drive">Google Drive</button><button type="button" data-src="fillout">Fillout</button></div>
+    <div class="seg" id="psrc" role="tablist" aria-label="Where to take the headshot from"><button type="button" data-src="upload" class="on">Upload</button><button type="button" data-src="drive">Google Drive</button></div>
     <div class="photo"><div class="drop" id="drop" tabindex="0" role="button" aria-label="Replace the guest photo"><span id="dropTxt">Drop a photo</span><img id="prev" hidden alt="Guest headshot"></div>
-      <div class="src" id="srcinfo"><span>Upload the guest photo — or we look in Google Drive, then Fillout, automatically.</span></div></div>
+      <div class="src" id="srcinfo"><span>Upload the guest photo — or we look for it in Google Drive.</span></div></div>
     <input type="file" id="file" accept="image/*" hidden>
     <div id="gpick" class="gpick" hidden></div>
     <div id="extras" class="extras"></div>
@@ -300,14 +300,14 @@ async function prepPhoto(img){ // crop to head & shoulders, cut out the backgrou
 function renderExtras(){try{epView()}catch(_){}$('extras').innerHTML=extras.map((g,k)=>`<div class="xg" data-k="${k}"><div class="thumb${g.photo?' has':''}" data-x="up" title="Upload a photo" style="${g.url?`background-image:url('${g.url}')`:''}">${g.photo?'':'Add photo'}</div>
   <div><input data-x="name" value="${esc(g.name||'')}" placeholder="Guest ${k+2} full name" aria-label="Guest ${k+2} name"><small>${g.photo?esc(g.src||'Photo added'):g.busy?'Looking for the photo…':'No photo yet'}</small>
   <div class="row2"><button type="button" class="btn" data-x="find">Find photo</button><button type="button" class="btn" data-x="up">Upload</button><button type="button" class="btn" data-x="del">Remove</button></div></div></div>`).join('');
-  $('addguest').hidden=extras.length>=2}
+  $('addguest').hidden=extras.length>=3}
 async function setExtraPhoto(k,img,url,src){const g=extras[k];if(!g)return;g.photo=img;g.url=url;g.src=src;const p=await prepPhoto(img);g.box=p.box;g.cut=p.cut;renderExtras();redraw();saveRun()}
 async function findExtraPhoto(k){const g=extras[k];if(!g||!g.name.trim())return false;g.busy=true;renderExtras();
-  for(const src of ['drive','fillout']){try{const q=new URLSearchParams({name:g.name.trim(),company:g.company||$('co').value,title:$('title').value,desc:$('desc').value.slice(0,1200),source:src});
-    const pr=await fetch('/api/guest-photo?'+q);const pj=await pr.json();if(pr.ok&&pj.dataUrl){const img=await imgFrom(pj.dataUrl);g.busy=false;await setExtraPhoto(k,img,pj.dataUrl,(src==='drive'?'Google Drive':'Fillout')+' · '+(pj.matchedName||''));status(`Guest ${k+2}: photo found in ${src==='drive'?'Google Drive':'Fillout'}.`);return true}}catch(e){}}
+  for(const src of ['drive']){try{const q=new URLSearchParams({name:g.name.trim(),company:g.company||$('co').value,title:$('title').value,desc:$('desc').value.slice(0,1200),source:src});
+    const pr=await fetch('/api/guest-photo?'+q);const pj=await pr.json();if(pr.ok&&pj.dataUrl){const img=await imgFrom(pj.dataUrl);g.busy=false;await setExtraPhoto(k,img,pj.dataUrl,'Google Drive · '+(pj.matchedName||''));status(`Guest ${k+2}: photo found in Google Drive.`);return true}}catch(e){}}
   g.busy=false;renderExtras();status(`Guest ${k+2}: no photo found — upload one.`);return false}
 let xUp=-1;
-$('addguest').onclick=()=>{if(extras.length<2){extras.push({name:'',company:''});renderExtras();const i=document.querySelector(`.xg[data-k="${extras.length-1}"] input`);i&&i.focus()}};
+$('addguest').onclick=()=>{if(extras.length<3){extras.push({name:'',company:''});renderExtras();const i=document.querySelector(`.xg[data-k="${extras.length-1}"] input`);i&&i.focus()}};
 $('extras').addEventListener('click',e=>{const b=e.target.closest('[data-x]');if(!b||b.tagName==='INPUT')return;const k=+b.closest('.xg').dataset.k;
   if(b.dataset.x==='up'){xUp=k;$('xfile').click()}else if(b.dataset.x==='find')findExtraPhoto(k);else if(b.dataset.x==='del'){extras.splice(k,1);renderExtras();redraw();saveRun()}});
 $('extras').addEventListener('input',e=>{if(e.target.dataset.x==='name'){const k=+e.target.closest('.xg').dataset.k;extras[k].name=e.target.value;redraw()}});
@@ -395,19 +395,19 @@ async function doFill(){
   const r=await fetch('/api/youtube?url='+encodeURIComponent(url));const v=await r.json().catch(()=>({}));
   if(!r.ok){status(v.error||'Could not read that video.');return false}
   $('title').value=v.title||'';$('desc').value=v.description||'';$('guest').value='';$('co').value='';filledFor=url;
-  // new episode: forget the previous guest's photo; an upload choice falls back to Fillout
-  photo=null;cut=null;photoBox=null;photoManual=false;extras=[];renderExtras();markSrc();$('prev').hidden=true;$('dropTxt').hidden=false;$('gpick').hidden=true;$('srcinfo').innerHTML='<span>Upload the guest photo — or we look in Google Drive, then Fillout, automatically.</span>';
+  // new episode: forget the previous guest's photo; an upload choice falls back to Google Drive
+  photo=null;cut=null;photoBox=null;photoManual=false;extras=[];renderExtras();markSrc();$('prev').hidden=true;$('dropTxt').hidden=false;$('gpick').hidden=true;$('srcinfo').innerHTML='<span>Upload the guest photo — or we look for it in Google Drive.</span>';
   if(v.partial){$('det').open=true;$('more').open=true}
   epView();step('guest');status('Finding the guest…');
-  try{const g=await sample.json(`From this podcast episode, return ONLY JSON {"guests":[{"name":"full name","company":"their company"}]} listing every GUEST (not the host or interviewer), main guest first, at most 3. Also include "guest" and "company" for the main guest.\nTitle: ${v.title}\nDescription: ${String(v.description).slice(0,3000)}`,{modelTier:'quick'});
-    if(g){const list=Array.isArray(g.guests)&&g.guests.length?g.guests:[{name:g.guest,company:g.company}];$('guest').value=list[0].name||g.guest||'';$('co').value=list[0].company||g.company||'';extras=list.slice(1,3).filter(x=>x&&x.name).map(x=>({name:String(x.name),company:String(x.company||'')}));renderExtras()}}catch(e){}
+  try{const g=await sample.json(`From this podcast episode, return ONLY JSON {"guests":[{"name":"full name","company":"their company"}]} listing every GUEST (not the host or interviewer), main guest first, at most 4. Also include "guest" and "company" for the main guest.\nTitle: ${v.title}\nDescription: ${String(v.description).slice(0,3000)}`,{modelTier:'quick'});
+    if(g){const list=Array.isArray(g.guests)&&g.guests.length?g.guests:[{name:g.guest,company:g.company}];$('guest').value=list[0].name||g.guest||'';$('co').value=list[0].company||g.company||'';extras=list.slice(1,4).filter(x=>x&&x.name).map(x=>({name:String(x.name),company:String(x.company||'')}));renderExtras()}}catch(e){}
   epView();
-  if($('guest').value&&!photoManual){if(photoSource==='upload'){if(!(await findPhoto('drive')))await findPhoto('fillout')}else await findPhoto(photoSource)}
+  if($('guest').value&&!photoManual){await findPhoto('drive')}
   for(let k=0;k<extras.length;k++)if(!extras[k].photo)await findExtraPhoto(k);
   return true;
 }
 let photoManual=false,photoSource='upload';
-const SRCNAME={fillout:'Fillout',drive:'Google Drive',upload:'Upload'};
+const SRCNAME={drive:'Google Drive',upload:'Upload'};
 function markSrc(){document.querySelectorAll('#psrc button').forEach(b=>b.classList.toggle('on',b.dataset.src===photoSource))}
 async function findPhoto(src){
   const g=$('guest').value.trim();if(!g){status('Paste the YouTube link first so we know the guest.');return false}
@@ -423,16 +423,16 @@ $('psrc').addEventListener('click',async e=>{const b=e.target.closest('button');
   photoManual=false;await findPhoto(photoSource);if(concepts.length){redraw();saveRun()}});
 let lastSrc=null;
 function srcInfo(pj){lastSrc=pj?{matchedName:pj.matchedName,company:pj.company,form:pj.form,submittedAt:pj.submittedAt,source:pj.source}:null;if(!pj){$('srcinfo').innerHTML='<span class="badge up">UPLOADED</span><span>Photo added by hand.</span>';return}
-  const sv=pj.source==='drive'?'drive':'fillout';$('srcinfo').innerHTML=`<span class="badge${sv==='drive'?' drive':''}">${sv==='drive'?'GOOGLE DRIVE':'FILLOUT'}</span><span><b>${esc(pj.matchedName||'')}</b>${pj.company?' · '+esc(pj.company):''}</span><span>${esc(pj.form||'')}${pj.submittedAt?' · '+esc(String(pj.submittedAt).slice(0,10)):''}</span>`}
+  $('srcinfo').innerHTML=`<span class="badge drive">GOOGLE DRIVE</span><span><b>${esc(pj.matchedName||'')}</b>${pj.company?' · '+esc(pj.company):''}</span><span>${esc(pj.form||'')}${pj.submittedAt?' · '+esc(String(pj.submittedAt).slice(0,10)):''}</span>`}
 async function usePhoto(dataUrl,fn){const blob=await (await fetch(dataUrl)).blob();await setPhoto(new File([blob],fn||'headshot',{type:blob.type}),true)}
 function showPick(pj){const el=$('gpick');const c=pj.candidates||[];if(!c.length&&!pj.reason){el.hidden=true;return}el.hidden=false;
-  el.innerHTML=`<div>${pj.dataUrl?'<b>Claude checked the match.</b>':'<b>No confident match in '+SRCNAME[pj.source||'fillout']+'.</b>'}</div>${pj.reason?'<div>Why: '+esc(pj.reason)+'</div>':''}${c.length>1||!pj.dataUrl?`<label>Wrong person? Use another:<select id="galt"><option value="">— choose —</option>${c.map(x=>`<option value="${esc(x.token)}"${x.i===pj.picked?' selected':''}>${esc(x.label)}</option>`).join('')}</select></label>`:''}`;
+  el.innerHTML=`<div>${pj.dataUrl?'<b>Claude checked the match.</b>':'<b>No confident match in Google Drive.</b>'}</div>${pj.reason?'<div>Why: '+esc(pj.reason)+'</div>':''}${c.length>1||!pj.dataUrl?`<label>Wrong person? Use another:<select id="galt"><option value="">— choose —</option>${c.map(x=>`<option value="${esc(x.token)}"${x.i===pj.picked?' selected':''}>${esc(x.label)}</option>`).join('')}</select></label>`:''}`;
   const sel=$('galt');if(sel)sel.onchange=async()=>{if(!sel.value)return;status('Loading that photo…');const r=await fetch('/api/guest-photo?fetch='+encodeURIComponent(sel.value));const j=await r.json();if(j.dataUrl){await usePhoto(j.dataUrl);const o=sel.options[sel.selectedIndex].text;srcInfo({matchedName:o.split(' (')[0],form:(o.match(/\(([^,]+)/)||[])[1]||'',source:photoSource});if(concepts.length)saveRun();status('Photo switched. Re-render any AI scene to use it.')}else status(j.error||'Could not load that photo.')}}
 $('yt').addEventListener('change',()=>autoFill());
 $('yt').addEventListener('paste',()=>setTimeout(()=>autoFill(),50));
 $('yt').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('gen').click()}});
 $('gen').onclick=async e=>{
-  e.preventDefault();$('gen').disabled=true;const ok=await autoFill();$('gen').disabled=false;if(!ok)return;if(!$('title').value.trim()&&!$('desc').value.trim()){status('Paste the YouTube link first.');$('yt').focus();return}if(!photo){status('Add the guest photo — upload it, or take it from Google Drive or Fillout.');return}
+  e.preventDefault();$('gen').disabled=true;const ok=await autoFill();$('gen').disabled=false;if(!ok)return;if(!$('title').value.trim()&&!$('desc').value.trim()){status('Paste the YouTube link first.');$('yt').focus();return}if(!photo){status('Add the guest photo — upload it, or take it from Google Drive.');return}
   if(!(await fontsReady)){status('Brand fonts did not load — reload the page.');return}
   $('gen').disabled=true;step('hooks');status(sample?'Claude is reading the episode and writing the hooks…':'Building options…');
   const n=+$('count').value;skeletons(n);runId=vidKey()||newId();concepts=(await makeConcepts(n)).slice(0,n).map((c,i)=>({layout:LAYOUTS[c.layout]?c.layout:ORDER[i],keyword:String(c.keyword||'').toUpperCase(),phrase:String(c.phrase||'').toUpperCase(),quote:String(c.quote||''),motif:MOTIFS.includes(c.motif)?c.motif:MOTIFS[i],accent:ACC[c.accent]?c.accent:'Technology',why:String(c.why||''),scene:String(c.scene||''),ai:null}));
@@ -663,7 +663,7 @@ $('recents').addEventListener('click',async e=>{const b=e.target.closest('.rec')
     runId=b.dataset.id;$('yt').value=st.yt||'';filledFor=st.yt||'';$('title').value=st.title||'';$('desc').value=st.desc||'';$('guest').value=st.guest||'';$('co').value=st.co||'';$('sponsor').checked=!!st.sponsor;$('cut').checked=!!st.cutChecked;epView();
     if(st.photo){photo=await imgFrom(st.photo);photoBox=st.photoBox||null;cut=st.cut?cutout(photo):null;$('prev').src=st.photo;$('prev').hidden=false;$('dropTxt').hidden=true;photoManual=true}
     extras=[];for(const x of (st.extras||[])){const g={name:x.name,company:x.company,src:x.src};if(x.photo){g.photo=await imgFrom(x.photo);g.url=x.photo;g.box=x.box;g.cut=x.cut?cutout(g.photo):null}extras.push(g)}renderExtras();
-    st.src?srcInfo(st.src):srcInfo(null);photoSource=st.src?(st.src.source||'fillout'):'upload';markSrc();$('gpick').hidden=true;
+    st.src?srcInfo(st.src):srcInfo(null);photoSource=st.src&&st.src.source==='drive'?'drive':'upload';markSrc();$('gpick').hidden=true;
     concepts=await Promise.all((st.concepts||[]).map(async c=>({...c,busy:false,stage:'',ai:c.aiSrc?await imgFrom(c.aiSrc):null})));picked=st.picked??-1;stepsReset();render();showRecents(recentList);
     status(`Opened ${st.guest||'episode'} from Recents.`);window.scrollTo({top:0,behavior:'smooth'})}
   catch(err){status('Could not open that one.')}});
@@ -726,6 +726,13 @@ function sprite(maxH,maxW,rim=true,g){
 function placeGuest(ctx,cx,maxH,maxW,glow,rim=true){
   if(!photo){ctx.save();ctx.fillStyle='rgba(255,255,255,.07)';ctx.beginPath();ctx.arc(cx,330,150,0,7);ctx.fill();ctx.fillRect(cx-210,470,420,260);ctx.fillStyle='rgba(255,255,255,.55)';ctx.font='600 24px "IBM Plex Sans"';ctx.textAlign='center';ctx.fillText('Add guest photo',cx,340);ctx.restore();return}
   const gs=guestsWithPhotos(),n=gs.length;
+  // 4 guests: panel photo — two slightly behind and higher, main guest + guest 2 in front
+  if(n>=4){const rows=[[2,-.62,.64,-34],[3,.62,.64,-34],[1,.34,.74,0],[0,-.3,.76,0]];
+    for(const [k,p,sc,dy] of rows){const s=sprite(maxH*sc,maxW*.5,rim,gs[k]);const c=cx+p*maxW*.42;
+      const x=Math.round(Math.max(c-s.w/2,-10)),xx=Math.min(x,W-s.w+14),y=H-s.h+6+dy;
+      ctx.save();ctx.shadowColor=glow||'rgba(34,143,207,.8)';ctx.shadowBlur=70;ctx.drawImage(s.cv,xx,y);ctx.restore();
+      ctx.save();ctx.shadowColor='rgba(0,0,0,.45)';ctx.shadowBlur=30;ctx.shadowOffsetX=-12;ctx.drawImage(s.cv,xx,y);ctx.restore()}
+    return}
   // one guest: as before. 2–3 guests: side by side in the same zone, main guest in front and centre
   const scale=n===1?1:n===2?.86:.76,each=n===1?maxW:maxW*(n===2?.66:.52),spread=n===1?0:maxW*(n===2?.46:.36);
   const order=n===1?[0]:n===2?[1,0]:[1,2,0];const pos=n===1?[0]:n===2?[-.5,.5]:[0,-1,1];

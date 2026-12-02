@@ -95,7 +95,7 @@ async function judge(ep: any, cands: Cand[]): Promise<{ pick: number | null; rea
   const list = cands.map((c, i) => `${i}. ${c.name} | title: ${c.title || "-"} | company: ${c.company || "-"} | email: ${c.email || "-"} | website: ${c.website || "-"} | source: ${c.source} (${c.form}) | date: ${String(c.when).slice(0, 10)} | file: ${c.filename}`).join("\n")
   const prompt = `You match a podcast guest to the correct photo record. Episode:\nTitle: ${ep.title}\nGuest (from the description): ${ep.name}\nCompany: ${ep.company || "-"}\nDescription excerpt: ${String(ep.desc || "").slice(0, 1200)}\n\nCandidates:\n${list}\n\nPick the candidate that is clearly THIS guest (same person: first and last name must match, allowing a small typo the guest made when filling in the form, e.g. 'Ismali' for 'Ismail', when the company, email domain or website confirms it; company, email domain or website should agree when present). Fillout records are the guests' own podcast submissions; a Google Drive folder named after the guest is also a valid match. If none is clearly the same person, pick null. Prefer the most recent matching record. Return ONLY JSON {"pick": index or null, "reason": "one short sentence"}`
   try {
-    const base = (process.env.ANTHROPIC_BASE_URL || "https://api.anthropic.com").replace(/\/$/, "")
+    const base = "https://api.anthropic.com" // own key, direct — never the Netlify AI Gateway
     const r = await fetch(base + "/v1/messages", { method: "POST", headers: { "content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" }, body: JSON.stringify({ model: Netlify.env.get("CLAUDE_MODEL") || "claude-opus-5-5", max_tokens: 300, messages: [{ role: "user", content: prompt }] }) })
     const j: any = await r.json(); const t = (j.content || []).map((c: any) => c.text || "").join("")
     const o = JSON.parse(t.slice(t.indexOf("{"), t.lastIndexOf("}") + 1))
@@ -121,8 +121,8 @@ export default async (req: Request) => {
   const cands: Omit<Cand, "score" | "why">[] = []
   const searched: string[] = []
   // source chosen in the app: "fillout" (default), "drive", or "fillout,drive"
-  const want = (sp.get("source") || "fillout").toLowerCase()
-  const key = Netlify.env.get("FILLOUT_API_KEY")
+  const want = "drive" // headshots: Upload (in the app) or Google Drive only — Fillout is no longer used
+  const key = ""
   if (key && want.includes("fillout")) {
     const base = (Netlify.env.get("FILLOUT_BASE_URL") || "https://api.fillout.com/v1/api").replace(/\/$/, "")
     try {
@@ -140,8 +140,7 @@ export default async (req: Request) => {
       searched.push(...forms.map(f => f.name))
     } catch (e) {}
   }
-  // Headshots come from the guest's Fillout submission only (Drive is off unless PHOTO_SOURCES includes "drive")
-  if (want.includes("drive")) { try { const d = await driveCands(first, last); cands.push(...d); searched.push("Google Drive") } catch {} }
+    if (want.includes("drive")) { try { const d = await driveCands(first, last); cands.push(...d); searched.push("Google Drive") } catch {} }
 
   // score
   const scored: Cand[] = cands.map(c => {

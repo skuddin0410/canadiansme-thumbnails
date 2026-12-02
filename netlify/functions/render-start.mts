@@ -31,7 +31,7 @@ export default async (req: Request) => {
   const m = asImg(body.photo)
   const design = asImg(body.design) ? String(body.design) : ""
   // guests 2–3 (multi-guest episodes) go right after the main guest; then the user's reference images
-  const others = (Array.isArray(body.photos) ? await Promise.all(body.photos.slice(0, 2).map(unstash)) : []).map(asImg).filter(Boolean) as Img[]
+  const others = (Array.isArray(body.photos) ? await Promise.all(body.photos.slice(0, 3).map(unstash)) : []).map(asImg).filter(Boolean) as Img[]
   const refs = [...others, ...((Array.isArray(body.refs) ? body.refs : []).slice(0, 4).map(asImg).filter(Boolean) as Img[])].slice(0, 6)
   const notes: string[] = []
 
@@ -73,7 +73,7 @@ Return ONLY JSON: {"issues":["..."],"ideas":["..."],"direction":"..."}`
 // ChatGPT (OpenAI vision) as art director. Returns parsed JSON or null.
 async function openaiDirector(prompt: string, images: string[]): Promise<any> {
   if (!process.env.OPENAI_API_KEY) return null
-  const base = (process.env.OPENAI_BASE_URL || "https://api.openai.com/v1").replace(/\/$/, "")
+  const base = "https://api.openai.com/v1" // own key, direct — never the Netlify AI Gateway
   const models = [Netlify.env.get("OPENAI_DIRECTOR_MODEL"), "gpt-5.5", "gpt-5.1", "gpt-5", "gpt-4.1", "gpt-4o"].filter(Boolean) as string[]
   const content: any[] = [{ type: "text", text: prompt }, ...images.filter(Boolean).map(u => ({ type: "image_url", image_url: { url: u } }))]
   for (const mdl of models) {
@@ -97,7 +97,7 @@ async function renderOnce(prompt: string, m: Img | null, refs: Img[]): Promise<{
   let lastOpenAI = ""
   if (process.env.OPENAI_API_KEY) {
     try {
-      const base = (process.env.OPENAI_BASE_URL || "https://api.openai.com/v1").replace(/\/$/, "")
+      const base = "https://api.openai.com/v1" // own key, direct — never the Netlify AI Gateway
       const auth = { Authorization: `Bearer ${process.env.OPENAI_API_KEY}` }
       const models = [Netlify.env.get("OPENAI_IMAGE_MODEL"), "gpt-image-2.5-flare", "gpt-image-2.6-flare", "gpt-image-2", "gpt-image-1.5", "gpt-image-1", "gpt-image-1-mini"].filter(Boolean) as string[]
       const quality = Netlify.env.get("OPENAI_IMAGE_QUALITY") || "medium"
@@ -123,11 +123,11 @@ async function renderOnce(prompt: string, m: Img | null, refs: Img[]): Promise<{
     } catch (e: any) { errors.push("OpenAI: " + String(e?.message || e)) }
   }
   // 2) Google Gemini image ("Nano Banana")
-  const ownGemini = /^AIza/.test(String(process.env.GEMINI_API_KEY || "")) || process.env.GEMINI_ALLOW_GATEWAY === "1"
+  const ownGemini = /^AIza/.test(String(process.env.GEMINI_API_KEY || "")) // only your own Google key; never via Netlify (credits)
   if (ownGemini) {
     try {
       // a real Google key (AIza…) goes straight to Google, so it never spends Netlify AI Gateway credits
-      const base = (/^AIza/.test(String(process.env.GEMINI_API_KEY)) ? "https://generativelanguage.googleapis.com" : (process.env.GOOGLE_GEMINI_BASE_URL || "https://generativelanguage.googleapis.com")).replace(/\/$/, "")
+      const base = "https://generativelanguage.googleapis.com"
       const models = [Netlify.env.get("GEMINI_IMAGE_MODEL"), "gemini-nano-banana-2.1", "gemini-3.1-flash-image", "gemini-3-pro-image", "gemini-3.1-flash-image-preview", "gemini-2.5-flash-image"].filter(Boolean) as string[]
       const parts: any[] = []
       if (m) parts.push({ inline_data: { mime_type: m[1], data: m[2] } })

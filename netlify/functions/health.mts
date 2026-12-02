@@ -16,29 +16,23 @@ export default async (req: Request) => {
       const j: any = await (await fetch(`https://www.googleapis.com/youtube/v3/videos?part=snippet&id=Q6zgmaPl-dI&key=${k}`)).json()
       if (j.error) throw new Error(j.error.message); return `OK — read "${j.items?.[0]?.snippet?.title?.slice(0, 50)}…"`
     }),
-    check("Fillout", async () => {
-      const k = Netlify.env.get("FILLOUT_API_KEY"); if (!k) throw new Error("FILLOUT_API_KEY missing")
-      const base = (Netlify.env.get("FILLOUT_BASE_URL") || "https://api.fillout.com/v1/api").replace(/\/$/, "")
-      const r = await fetch(base + "/forms", { headers: { Authorization: `Bearer ${k}` } }); if (!r.ok) throw new Error(`Fillout ${r.status}`)
-      const f: any[] = await r.json(); return `OK — ${f.length} forms visible`
-    }),
     check("Claude", async () => {
       const k = process.env.ANTHROPIC_API_KEY; if (!k) throw new Error("ANTHROPIC_API_KEY missing")
-      const base = (process.env.ANTHROPIC_BASE_URL || "https://api.anthropic.com").replace(/\/$/, "")
+      const base = "https://api.anthropic.com"
       const r = await fetch(base + "/v1/messages", { method: "POST", headers: { "content-type": "application/json", "x-api-key": k, "anthropic-version": "2023-06-01" }, body: JSON.stringify({ model: "claude-haiku-5-5", max_tokens: 5, messages: [{ role: "user", content: "Say OK" }] }) })
       const j: any = await r.json(); if (!r.ok) throw new Error(j?.error?.message || `Claude ${r.status}`)
       return `OK — your own Anthropic key · lead model ${process.env.CLAUDE_MODEL || "claude-opus-5-5"}`
     }),
     check("OpenAI images", async () => {
       const k = process.env.OPENAI_API_KEY; if (!k) throw new Error("OPENAI_API_KEY missing")
-      const base = (process.env.OPENAI_BASE_URL || "https://api.openai.com/v1").replace(/\/$/, "")
+      const base = "https://api.openai.com/v1"
       const r = await fetch(base + "/models", { headers: { Authorization: `Bearer ${k}` } }); const j: any = await r.json()
       if (!r.ok) throw new Error(j?.error?.message || `OpenAI ${r.status}`)
       const img = (j.data || []).map((m: any) => m.id).filter((id: string) => /image/.test(id))
       return `Key OK — image models: ${img.slice(0, 5).join(", ") || "none listed"} (credits are only checked on a real render)`
     }),
     check("Gemini (backup)", async () => {
-      if (!process.env.GEMINI_API_KEY) throw new Error("not available"); if (!/^AIza/.test(String(process.env.GEMINI_API_KEY || ""))) throw new Error("Backup is off: GEMINI_API_KEY isn't your own Google key (should start with AIza). Using it through Netlify would spend credits, so the backup is skipped.")
+      if (!process.env.GEMINI_API_KEY) throw new Error("GEMINI_API_KEY not set — add your own Google key (starts with AIza)"); if (!/^AIza/.test(String(process.env.GEMINI_API_KEY || ""))) throw new Error("Backup is off: GEMINI_API_KEY isn't your own Google key (should start with AIza). Using it through Netlify would spend credits, so the backup is skipped.")
       return "OK — your own Gemini key (no Netlify credits)"
     }),
     check("Google Drive", async () => {

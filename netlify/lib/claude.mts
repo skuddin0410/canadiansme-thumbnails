@@ -22,7 +22,7 @@ export async function askClaude(a: Ask): Promise<{ text: string; json: any; mode
   }
   content.push({ type: "text", text: a.prompt })
   const model = a.model || MODEL()
-  const base = (process.env.ANTHROPIC_BASE_URL || "https://api.anthropic.com").replace(/\/$/, "")
+  const base = "https://api.anthropic.com" // own key, direct — never the Netlify AI Gateway
   const call = async (withWeb: boolean) => {
     const body: any = { model, max_tokens: a.maxTokens || 4000, messages: [{ role: "user", content }] }
     if (a.system) body.system = a.system
