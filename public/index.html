@@ -473,7 +473,7 @@ function aiPrompt(c,extra,nrefs){
   return `Create a 16:9 YouTube thumbnail BACKGROUND PLATE (scene + guest only) for the CanadianSME Small Business Podcast (Canadian small-business audience).
 ${ng>1?`Guests: the ${ng} people in the first ${ng} attached photos, side by side as a group on the ${guest} side (main guest from photo 1 in front and centre), each`:`Guest: use the person in the attached photo on the ${guest} side (about 40% of the width),`} cut out cleanly, from mid-chest up, head large (about 45% of the image height), natural studio light, no glow or halo around the person. Keep the face, hair, skin tone and clothing exactly as in the photo (same clothes — never change the outfit). Enhance like a studio portrait: clean even light, sharp detail, a warm natural smile that still looks exactly like the same person. Remove the original photo background.
 Background: ${c.scene||'a cinematic, photoreal scene that visualises the episode topic'}. The topic objects are part of the setting — same depth, haze, focus, perspective and colour grade, lighting the scene and reflected in it — never floating stickers, and never brighter than the guest's face. No stock globe, shield, bar chart or arrow. Dark navy to royal blue palette (#001A4D, #002364, #004FB8) with glowing cyan (#3FB8FF) and warm amber (#F6AA32) accents, light flares, glowing particles, depth of field, soft haze; high-end 3D render; the scene continues behind the guest.
-Composition: put the topic objects in the middle and upper part of the ${free} side. Keep the lower ${free} area (about 55% of the width x 45% of the height) calm, dark and uncluttered — our headline is placed there afterwards. Keep the top-left corner (about 25% x 18%) plain and dark for our logo.
+Composition: put the topic objects in the middle and upper part of the ${free} side. Keep the lower ${free} area (about 55% of the width x 45% of the height) calm, dark and uncluttered — our headline is placed there afterwards. Keep the top-left corner (about 30% x 26%) plain and dark for our logo, which has no plate behind it${left?' — the guest stands lower so the top of their head is below that corner':''}.
 ABSOLUTELY NO TEXT: no letters, words, numbers, captions, signs, screens with writing, labels, logos or watermarks anywhere in the image.
 Episode topic: ${$('title').value}${extra?`
 Art direction from the editor (follow closely): ${extra}`:''}${nrefs?`
@@ -936,7 +936,7 @@ function draw(cv,c){
   }
   if(c.layout==='left'){
     bg(ctx,acc,320);scene(ctx,r,900,250,105,acc);legibility(ctx,'right');
-    placeGuest(ctx,300,600,540,'rgba(34,143,207,.55)',false);
+    placeGuest(ctx,300,520,520,'rgba(34,143,207,.55)',false); // head stays below the logo corner
     headline(ctx,c.keyword,c.phrase,'box',600,668,600);
   }
   if(c.layout==='ribbon'){
