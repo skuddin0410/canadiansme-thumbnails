@@ -176,7 +176,7 @@ details[open] summary{margin-bottom:8px}
       <div style="display:grid;gap:8px"><label>Episode title<input id="title"></label>
       <label>Guest name<input id="guest"></label><label>Company / partner<input id="co"></label></div></details>
     <details id="det"><summary>Description from YouTube</summary><label>Description<textarea id="desc"></textarea></label></details>
-    <label class="check"><input type="checkbox" id="sponsor"> Sponsored episode (show partner beside logo)</label>
+    <label class="check"><input type="checkbox" id="sponsor"> Sponsored episode (show partner beside logo)</label><input id="partner" placeholder="Partner name (e.g. UPS)" aria-label="Partner name" style="margin-top:6px;width:100%">
   </section>
   <section class="card"><h2>Guest headshot</h2>
     <div class="seg" id="psrc" role="tablist" aria-label="Where to take the headshot from"><button type="button" data-src="upload" class="on">Upload</button><button type="button" data-src="drive">Google Drive</button><button type="button" data-src="fillout">Fillout (optional)</button></div>
@@ -187,6 +187,7 @@ details[open] summary{margin-bottom:8px}
     <div id="extras" class="extras"></div>
     <button type="button" class="btn" id="addguest">+ Add another guest</button>
     <input type="file" id="xfile" accept="image/*" hidden>
+    <label class="check"><input type="checkbox" id="portrait" checked> Studio portrait by ChatGPT (same face &amp; clothes, warm smile)</label>
     <label class="check"><input type="checkbox" id="cut"> Photo already has a transparent background</label>
   </section>
   <section class="card"><h2>Recents <small id="reccount"></small></h2>
@@ -301,7 +302,8 @@ function renderExtras(){try{epView()}catch(_){}$('extras').innerHTML=extras.map(
   <div><input data-x="name" value="${esc(g.name||'')}" placeholder="Guest ${k+2} full name" aria-label="Guest ${k+2} name"><small>${g.photo?esc(g.src||'Photo added'):g.busy?'Looking for the photo…':'No photo yet'}</small>
   <div class="row2"><button type="button" class="btn" data-x="find">Find photo</button><button type="button" class="btn" data-x="up">Upload</button><button type="button" class="btn" data-x="del">Remove</button></div></div></div>`).join('');
   $('addguest').hidden=extras.length>=3}
-async function setExtraPhoto(k,img,url,src){const g=extras[k];if(!g)return;g.photo=img;g.url=url;g.src=src;const p=await prepPhoto(img);g.box=p.box;g.cut=p.cut;renderExtras();redraw();saveRun()}
+async function setExtraPhoto(k,img,url,src){const g=extras[k];if(!g)return;g.photo=img;g.url=url;g.src=src;const p=await prepPhoto(img);g.box=p.box;g.cut=p.cut;renderExtras();redraw();saveRun();
+  studioPortrait(img).then(q=>{if(!q||g.photo!==img)return;g.photo=q.photo;g.url=q.photo.src;g.cut=q.cut;g.box=boxFromCut(q.cut.box);renderExtras();redraw();saveRun()})}
 async function findExtraPhoto(k){const g=extras[k];if(!g||!g.name.trim())return false;g.busy=true;renderExtras();
   for(const src of ['drive','fillout']){try{const q=new URLSearchParams({name:g.name.trim(),company:g.company||$('co').value,title:$('title').value,desc:$('desc').value.slice(0,1200),source:src});
     const pr=await fetch('/api/guest-photo?'+q);const pj=await pr.json();if(pr.ok&&pj.dataUrl){const img=await imgFrom(pj.dataUrl);g.busy=false;await setExtraPhoto(k,img,pj.dataUrl,(src==='drive'?'Google Drive':'Fillout')+' · '+(pj.matchedName||''));status(`Guest ${k+2}: photo found in ${src==='drive'?'Google Drive':'Fillout'}.`);return true}}catch(e){}}
@@ -314,6 +316,22 @@ $('extras').addEventListener('input',e=>{if(e.target.dataset.x==='name'){const k
 $('xfile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f||xUp<0)return;const {img,url}=await loadImg(f);await setExtraPhoto(xUp,img,url,'Uploaded')};
 function guestsWithPhotos(){return [{photo,box:photoBox,cut},...extras.filter(g=>g.photo).map(g=>({photo:g.photo,box:g.box,cut:g.cut}))].filter(g=>g.photo)}
 function guestNames(){return [$('guest').value.trim(),...extras.map(g=>g.name.trim())].filter(Boolean)}
+// ChatGPT studio portrait: same person and clothes, warm smile, clean light, on a green screen -> keyed out here
+function keyGreen(img){const c=document.createElement('canvas');c.width=img.width;c.height=img.height;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(img,0,0);
+  const d=x.getImageData(0,0,c.width,c.height),p=d.data;let x0=c.width,y0=c.height,x1=0,y1=0;
+  for(let i=0;i<p.length;i+=4){const r=p[i],g=p[i+1],b=p[i+2],m=Math.max(r,b),dom=g-m;const a=Math.max(0,Math.min(1,1-(dom-25)/70));p[i+3]=Math.round(a*255);if(g>m+10)p[i+1]=m+10;
+    if(a>.16){const k=i/4,px=k%c.width,py=(k/c.width)|0;if(px<x0)x0=px;if(px>x1)x1=px;if(py<y0)y0=py;if(py>y1)y1=py}}
+  x.putImageData(d,0,0);if(x1<=x0||y1<=y0)return null;const fg=(x1-x0)*(y1-y0)/(c.width*c.height);if(fg<.05)return null;
+  return {canvas:c,box:{x:x0/c.width,y:y0/c.height,w:(x1-x0+1)/c.width,h:(y1-y0+1)/c.height}}}
+async function studioPortrait(img){if(!window.__HOSTED||!$('portrait').checked||$('cut').checked)return null;
+  try{const k=Math.min(1,1024/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+    const id=newId();const r=await fetch('/api/render',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id,mode:'portrait',photo:await stash(c.toDataURL('image/jpeg',.9))})});
+    if(r.status===401){showLogin();return null}if(r.status!==202&&!r.ok)return null;
+    await new Promise(z=>setTimeout(z,15000));
+    for(let t=0;t<50;t++){await new Promise(z=>setTimeout(z,5000));const q=await (await fetch('/api/render-result?id='+id)).json().catch(()=>({}));
+      if(q.status==='done'&&q.image){const im=await imgFrom(q.image);const ct=keyGreen(im);return ct?{photo:im,cut:ct}:null}if(q.status==='error')return null}
+  }catch(e){}return null}
+function boxFromCut(b){return {x:Math.max(0,b.x-b.w*.04),y:Math.max(0,b.y-.03),w:Math.min(1,b.w*1.08),h:1-Math.max(0,b.y-.03)}}
 async function setPhoto(file,auto){if(!auto){photoManual=true;photoSource='upload';markSrc();$('gpick').hidden=true;srcInfo(null)}
   const {img,url}=await loadImg(file);photo=img;photoBox=null;cut=null;let faceBox=null;
   $('prev').src=url;$('prev').hidden=false;$('dropTxt').hidden=true;
@@ -335,6 +353,8 @@ async function setPhoto(file,auto){if(!auto){photoManual=true;photoSource='uploa
     status((cut?'Background removed. ':'Background too busy to remove automatically — upload a cut-out PNG for best results. ')+(photoBox?'Guest cropped.':''));
   }catch(e){status('Photo ready (auto-crop unavailable — using the whole image).')}
   redraw();
+  const orig=photo;if(window.__HOSTED&&$('portrait').checked&&!$('cut').checked){status('ChatGPT is preparing a clean studio portrait of the guest (about a minute)…');
+    studioPortrait(orig).then(p=>{if(!p||photo!==orig)return;photo=p.photo;cut=p.cut;photoBox=boxFromCut(p.cut.box);$('prev').src=p.photo.src;redraw();saveRun();status('Studio portrait ready — same face and clothes, background removed.')})}
 }
 $('drop').onclick=()=>$('file').click();
 $('drop').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('file').click()}};
@@ -343,7 +363,7 @@ $('file').onchange=e=>e.target.files[0]&&setPhoto(e.target.files[0]);
 $('drop').ondragover=e=>{e.preventDefault();$('drop').classList.add('on')};
 $('drop').ondragleave=()=>$('drop').classList.remove('on');
 $('drop').ondrop=e=>{e.preventDefault();$('drop').classList.remove('on');const f=e.dataTransfer.files[0];f&&setPhoto(f)};
-$('sponsor').onchange=()=>redraw();['guest','co','title'].forEach(k=>$(k).addEventListener('input',()=>redraw()));
+$('sponsor').onchange=()=>redraw();$('partner').addEventListener('input',()=>{if($('partner').value.trim())$('sponsor').checked=true;redraw()});['guest','co','title'].forEach(k=>$(k).addEventListener('input',()=>redraw()));
 $('big').onclick=()=>$('big').classList.remove('on');document.addEventListener('keydown',e=>{if(e.key==='Escape')$('big').classList.remove('on')});
 try{const v=localStorage.getItem('tt_view');if(v!==null)$('proofs').className='proofs'+(v?' '+v:'')}catch(_){}
 function status(t){$('status').textContent=t}
@@ -377,8 +397,9 @@ Visual (motif) for each: pick from ${JSON.stringify(MOTIFS)} — SPECIFIC to thi
 accent from ${JSON.stringify(Object.keys(ACC))} matching the topic.
 scene = brainstorm several ideas from THIS episode's actual subject first, then give the strongest as one vivid sentence describing a cinematic, photoreal background scene for THIS hook. Never a stock globe, shield, bar chart or arrow. The topic must be BUILT INTO a real setting (part of the place, same light, haze and perspective, e.g. shown on a shop window or a terminal on a counter), never objects floating like stickers. It must not repeat these recent scenes: ${JSON.stringify(sceneHist.slice(-8))}. Each concept's scene must differ (concrete objects and a visual metaphor, e.g. 'messy glowing spreadsheets turning into clean data streams that flow into a glowing data-foundation block with an AI chip on top'); no people, no text in the scene.
 why = one short sentence on why this hook and visual fit this episode.
-Return ONLY JSON: {"title":"","guest":"","company":"","concepts":[{"layout":"box","keyword":"","phrase":"","quote":"","motif":"","accent":"","scene":"","why":""},...]}`;
-  try{const r=await sample.json(prompt,{web:true});if(r&&Array.isArray(r.concepts)&&r.concepts.length){if(r.title&&!$('title').value.trim())$('title').value=r.title;if(r.guest&&!$('guest').value.trim())$('guest').value=r.guest;if(r.company&&!$('co').value.trim())$('co').value=r.company;return r.concepts.slice(0,8)}}catch(e){if(e&&e.code==='rate_limited')status('Claude is busy — using offline concepts.')}
+sponsor = the brand that sponsors or partners on this episode if the title/description names one (e.g. "Shipping Partner: UPS", "presented by", "in partnership with"); otherwise "". Never the guest's own company.
+Return ONLY JSON: {"title":"","guest":"","company":"","sponsor":"","concepts":[{"layout":"box","keyword":"","phrase":"","quote":"","motif":"","accent":"","scene":"","why":""},...]}`;
+  try{const r=await sample.json(prompt,{web:true});if(r&&Array.isArray(r.concepts)&&r.concepts.length){if(r.title&&!$('title').value.trim())$('title').value=r.title;if(r.sponsor&&String(r.sponsor).trim()&&!$('partner').value.trim()){$('partner').value=String(r.sponsor).trim();$('sponsor').checked=true}if(r.guest&&!$('guest').value.trim())$('guest').value=r.guest;if(r.company&&!$('co').value.trim())$('co').value=r.company;return r.concepts.slice(0,8)}}catch(e){if(e&&e.code==='rate_limited')status('Claude is busy — using offline concepts.')}
   return fallback();
 }
 const STEPS=['video','guest','photo','hooks','design'];
@@ -439,7 +460,7 @@ $('gen').onclick=async e=>{
   picked=-1;step('design');
   render();step('design',true);$('gen').disabled=false;saveRun();
   if(window.__HOSTED){qaDesigns();return}
-  status(window.__HOSTED?'Done — saved to Recents. Click ✦ Enhance on the ones you like (2–4 minutes each: ChatGPT plans it, the AI renders, Claude checks it), or ✦ AI edit to refine.':'Done — saved to Recents.');
+  status(window.__HOSTED?'Done — saved to Recents. Click ✦ Enhance on the ones you like (2–4 minutes each: Claude plans it, ChatGPT renders it, Claude checks it), or ✦ AI edit to refine.':'Done — saved to Recents.');
 };
 
 // ---------- cards ----------
@@ -450,7 +471,7 @@ function aiPrompt(c,extra,nrefs){
   const left=c.layout==='left'||c.layout==='quote';
   const guest=left?'LEFT':'RIGHT',free=left?'RIGHT':'LEFT';
   return `Create a 16:9 YouTube thumbnail BACKGROUND PLATE (scene + guest only) for the CanadianSME Small Business Podcast (Canadian small-business audience).
-${ng>1?`Guests: the ${ng} people in the first ${ng} attached photos, side by side as a group on the ${guest} side (main guest from photo 1 in front and centre), each`:`Guest: use the person in the attached photo on the ${guest} side (about 40% of the width),`} cut out cleanly, from mid-chest up, head large (about 45% of the image height), soft blue rim light. Keep the face, hair, skin tone and clothing exactly as in the photo (same clothes — never change the outfit). Enhance like a studio portrait: clean even light, sharp detail, a warm natural smile that still looks exactly like the same person. Remove the original photo background.
+${ng>1?`Guests: the ${ng} people in the first ${ng} attached photos, side by side as a group on the ${guest} side (main guest from photo 1 in front and centre), each`:`Guest: use the person in the attached photo on the ${guest} side (about 40% of the width),`} cut out cleanly, from mid-chest up, head large (about 45% of the image height), natural studio light, no glow or halo around the person. Keep the face, hair, skin tone and clothing exactly as in the photo (same clothes — never change the outfit). Enhance like a studio portrait: clean even light, sharp detail, a warm natural smile that still looks exactly like the same person. Remove the original photo background.
 Background: ${c.scene||'a cinematic, photoreal scene that visualises the episode topic'}. The topic objects are part of the setting — same depth, haze, focus, perspective and colour grade, lighting the scene and reflected in it — never floating stickers, and never brighter than the guest's face. No stock globe, shield, bar chart or arrow. Dark navy to royal blue palette (#001A4D, #002364, #004FB8) with glowing cyan (#3FB8FF) and warm amber (#F6AA32) accents, light flares, glowing particles, depth of field, soft haze; high-end 3D render; the scene continues behind the guest.
 Composition: put the topic objects in the middle and upper part of the ${free} side. Keep the lower ${free} area (about 55% of the width x 45% of the height) calm, dark and uncluttered — our headline is placed there afterwards. Keep the top-left corner (about 25% x 18%) plain and dark for our logo.
 ABSOLUTELY NO TEXT: no letters, words, numbers, captions, signs, screens with writing, labels, logos or watermarks anywhere in the image.
@@ -478,9 +499,9 @@ function smallJpeg(c,w){const cv=document.createElement('canvas');cv.width=W;cv.
 async function reviewFinal(c){ // Claude looks at the FINAL thumbnail (our headline + logo on top), small JPEG so it always fits
   const guest=photoForAI();const others=extras.filter(g=>g.photo).map(g=>photoForAI(g));const q=await window.__askClaude(`You are the strict senior designer signing off a CanadianSME Small Business Podcast YouTube thumbnail before it goes live.
 Image 1 is the FINAL thumbnail: an AI-painted background with the guest${others.length?'s':''}, plus our own headline and logo drawn on top by the app.${guest?` Images 2${others.length?'–'+(2+others.length):''} are the real guest photo${others.length?'s':''}; every guest must appear and look like their photo.`:''}
-Brand rules: logo top-left on its flat navy plate with clear space; headline in Sora on a flat Ink plate + an amber band; no Brand Red anywhere except the logo roundel; premium, editorial, real — not cartoonish.
+Brand rules: logo top-left with NO plate behind it — the area behind and around the logo must be plain, dark and empty; headline in Sora on a flat Ink plate + an amber band; no Brand Red anywhere except the logo roundel; premium, editorial, real — not cartoonish.
 HARD FAIL (pass=false) if ANY of these is true:
-1. Any object, glow, person or busy detail touches or sits right next to the logo plate in the top-left corner.
+1. Any object, glow, person or busy detail touches, sits behind or right next to the logo in the top-left corner.
 2. Any busy or bright object sits behind or right around the headline plates, or the plates cover the guest's face.
 3. Any stray AI text, letters, numbers, fake writing, signs or logos in the painted scene.
 4. The guest doesn't look like the real photo, or has a distorted face, eyes, teeth, glasses, ears, hands or extra limbs; or a cut-out halo/patch.
@@ -524,7 +545,7 @@ Return ONLY JSON: {"options":[{"option":1,"ok":true,"issues":["short issue"],"ke
       if(o.motif&&MOTIFS.includes(o.motif)&&o.motif!==c.motif){c.motif=o.motif;ch=true}
       if(o.accent&&ACC[o.accent]&&o.accent!==c.accent){c.accent=o.accent;ch=true}
       if(ch)fixed++;c.qa={ok:!ch&&o.ok!==false,issues:(o.issues||[]).slice(0,3)}}
-    render();saveRun();status(`Claude checked all ${n} designs${fixed?` and fixed ${fixed}`:' — no fixes needed'}. Click ✦ Enhance on the ones you like (ChatGPT plans it, the AI renders, Claude checks the final), or ✦ AI edit to refine.`)}
+    render();saveRun();status(`Claude checked all ${n} designs${fixed?` and fixed ${fixed}`:' — no fixes needed'}. Click ✦ Enhance on the ones you like (Claude plans it, ChatGPT renders it, Claude checks the final), or ✦ AI edit to refine.`)}
   catch(e){render();status('Designs ready (Claude\'s design check could not run: '+(e.message||e)+'). Click ✦ Enhance on the ones you like.')}}
 async function autoEnhance(){const res=await Promise.all(concepts.map((c,i)=>aiRenderIdx(i)));
   const ok=res.filter(r=>r&&!r.error).length,bad=res.filter(r=>r&&r.error);
@@ -649,7 +670,7 @@ function saveRun(){if(!window.__HOSTED||!runId||!concepts.length||!fontsOK)retur
 async function doSave(){try{
   const i=picked>=0?picked:0;const cv=document.createElement('canvas');cv.width=W;cv.height=H;draw(cv,concepts[i]);
   const preview=jpeg(cv,400,225,.8);
-  const state={yt:$('yt').value,title:$('title').value,desc:$('desc').value,guest:$('guest').value,co:$('co').value,sponsor:$('sponsor').checked,cutChecked:$('cut').checked,
+  const state={yt:$('yt').value,title:$('title').value,desc:$('desc').value,guest:$('guest').value,co:$('co').value,sponsor:$('sponsor').checked,partner:$('partner').value,cutChecked:$('cut').checked,
     picked,photoBox,cut:!!cut,src:lastSrc,photo:photo?jpeg(photo,1400,1400,.88):null,
     extras:extras.filter(g=>g.photo||g.name).map(g=>({name:g.name,company:g.company||'',src:g.src||'',photo:g.photo?jpeg(g.photo,1000,1000,.86):null,box:g.box||null,cut:!!g.cut})),
     concepts:concepts.map(c=>({...c,ai:null,busy:false,stage:'',aiSrc:c.ai?jpeg(c.ai,1280,1280,.86):null}))};
@@ -663,7 +684,7 @@ async function loadRecents(){if(!window.__HOSTED)return;try{const r=await fetch(
 const imgFrom=src=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=src});
 $('recents').addEventListener('click',async e=>{const b=e.target.closest('.rec');if(!b)return;status('Opening from Recents…');
   try{const r=await fetch('/api/recents?id='+encodeURIComponent(b.dataset.id));if(!r.ok)throw 0;const st=(await r.json()).state;await fontsReady;
-    runId=b.dataset.id;$('yt').value=st.yt||'';filledFor=st.yt||'';$('title').value=st.title||'';$('desc').value=st.desc||'';$('guest').value=st.guest||'';$('co').value=st.co||'';$('sponsor').checked=!!st.sponsor;$('cut').checked=!!st.cutChecked;epView();
+    runId=b.dataset.id;$('yt').value=st.yt||'';filledFor=st.yt||'';$('title').value=st.title||'';$('desc').value=st.desc||'';$('guest').value=st.guest||'';$('co').value=st.co||'';$('sponsor').checked=!!st.sponsor;$('partner').value=st.partner||'';$('cut').checked=!!st.cutChecked;epView();
     if(st.photo){photo=await imgFrom(st.photo);photoBox=st.photoBox||null;cut=st.cut?cutout(photo):null;$('prev').src=st.photo;$('prev').hidden=false;$('dropTxt').hidden=true;photoManual=true}
     extras=[];for(const x of (st.extras||[])){const g={name:x.name,company:x.company,src:x.src};if(x.photo){g.photo=await imgFrom(x.photo);g.url=x.photo;g.box=x.box;g.cut=x.cut?cutout(g.photo):null}extras.push(g)}renderExtras();
     st.src?srcInfo(st.src):srcInfo(null);photoSource=st.src&&['drive','fillout'].includes(st.src.source)?st.src.source:'upload';markSrc();$('gpick').hidden=true;
@@ -694,11 +715,11 @@ function bg(ctx,acc,spotX,mood){
 // giant outline word behind the guest
 function ghost(ctx,word,x,y,size){if(!word)return;ctx.save();ctx.font=`700 ${size}px Sora`;ctx.lineWidth=3;ctx.strokeStyle='rgba(160,200,255,.16)';ctx.strokeText(word,x,y);ctx.restore()}
 function logoAndPartner(ctx,c){
-  if(!logo)return;const h=84,w=logo.width*h/logo.height;const p=$('sponsor').checked?$('co').value.trim():'';
+  if(!logo)return;const h=84,w=logo.width*h/logo.height;const p=$('sponsor').checked?($('partner').value.trim()||$('co').value.trim()):'';
   let tabW=44+w+36;let ps=34;
   if(p){ctx.font='600 15px "IBM Plex Sans"';const lw=ctx.measureText('IN PARTNERSHIP WITH').width;ps=fit(ctx,p,340,34,700,'Sora');ctx.font=`700 ${ps}px Sora`;tabW=44+w+22+20+Math.max(lw,ctx.measureText(p).width)+36}
-  ctx.save();ctx.fillStyle=NAVY;ctx.fillRect(0,0,tabW,36+h+30);ctx.restore(); // flat Navy plate, square corners, clear space round the lockup
-  ctx.drawImage(logo,44,36,w,h);
+  // logo only — no plate or patch behind it (team decision 2 Dec); a soft shadow keeps it readable on any scene
+  ctx.save();ctx.shadowColor='rgba(0,0,0,.45)';ctx.shadowBlur=14;ctx.shadowOffsetY=2;ctx.drawImage(logo,44,36,w,h);ctx.restore();
   if(p){const x=44+w+22;ctx.fillStyle='rgba(255,255,255,.85)';ctx.fillRect(x,48,1,62);ctx.fillStyle='#fff';ctx.font='600 15px "IBM Plex Sans"';ctx.fillText('IN PARTNERSHIP WITH',x+20,68);ctx.font=`700 ${ps}px Sora`;ctx.fillText(p,x+20,104)}
 }
 function bar(ctx,x,y,w,h,col,tilt=0){ctx.save();ctx.translate(x,y);ctx.rotate(tilt);ctx.fillStyle=col;ctx.beginPath();ctx.moveTo(h*.32,0);ctx.lineTo(w,0);ctx.lineTo(w-h*.32,h);ctx.lineTo(0,h);ctx.closePath();ctx.shadowColor='rgba(0,0,0,.35)';ctx.shadowBlur=18;ctx.shadowOffsetY=6;ctx.fill();ctx.restore()}
@@ -733,16 +754,14 @@ function placeGuest(ctx,cx,maxH,maxW,glow,rim=true){
   if(n>=4){const rows=[[2,-.62,.64,-34],[3,.62,.64,-34],[1,.34,.74,0],[0,-.3,.76,0]];
     for(const [k,p,sc,dy] of rows){const s=sprite(maxH*sc,maxW*.5,rim,gs[k]);const c=cx+p*maxW*.42;
       const x=Math.round(Math.max(c-s.w/2,-10)),xx=Math.min(x,W-s.w+14),y=H-s.h+6+dy;
-      ctx.save();ctx.shadowColor=glow||'rgba(34,143,207,.8)';ctx.shadowBlur=70;ctx.drawImage(s.cv,xx,y);ctx.restore();
-      ctx.save();ctx.shadowColor='rgba(0,0,0,.45)';ctx.shadowBlur=30;ctx.shadowOffsetX=-12;ctx.drawImage(s.cv,xx,y);ctx.restore()}
+            ctx.save();ctx.shadowColor='rgba(0,0,0,.45)';ctx.shadowBlur=30;ctx.shadowOffsetX=-12;ctx.drawImage(s.cv,xx,y);ctx.restore()}
     return}
   // one guest: as before. 2–3 guests: side by side in the same zone, main guest in front and centre
   const scale=n===1?1:n===2?.86:.76,each=n===1?maxW:maxW*(n===2?.66:.52),spread=n===1?0:maxW*(n===2?.46:.36);
   const order=n===1?[0]:n===2?[1,0]:[1,2,0];const pos=n===1?[0]:n===2?[-.5,.5]:[0,-1,1];
   for(const k of order){const s=sprite(maxH*scale,each,rim,gs[k]);const c=cx+(n===1?0:(n===2?pos[k]:pos[k])*spread);
     const x=Math.round(Math.max(c-s.w/2,-10)),xx=Math.min(x,W-s.w+14),y=H-s.h+6;
-    ctx.save();ctx.shadowColor=glow||'rgba(34,143,207,.8)';ctx.shadowBlur=70;ctx.drawImage(s.cv,xx,y);ctx.restore();
-    ctx.save();ctx.shadowColor='rgba(0,0,0,.45)';ctx.shadowBlur=30;ctx.shadowOffsetX=-12;ctx.drawImage(s.cv,xx,y);ctx.restore()}
+        ctx.save();ctx.shadowColor='rgba(0,0,0,.45)';ctx.shadowBlur=30;ctx.shadowOffsetX=-12;ctx.drawImage(s.cv,xx,y);ctx.restore()}
 }
 
 // topic visual inside a glossy 3D badge so it reads as an object, not clip-art
@@ -818,7 +837,9 @@ function globeScene(ctx,x,y,R){
   const P=[[-.5,-.3],[.45,-.5],[.6,.35],[-.3,.55],[.05,.05]];for(let i=0;i<P.length-1;i++){const [a,b]=P[i],[c,d]=P[i+1];const x1=x+a*R,y1=y+b*R,x2=x+c*R,y2=y+d*R;ctx.save();ctx.strokeStyle='#BFE7FF';ctx.lineWidth=3;ctx.shadowColor=CYAN;ctx.shadowBlur=16;ctx.beginPath();ctx.moveTo(x1,y1);ctx.quadraticCurveTo((x1+x2)/2,Math.min(y1,y2)-R*.35,x2,y2);ctx.stroke();ctx.restore();node(ctx,x1,y1,7)}node(ctx,x+P[4][0]*R,y+P[4][1]*R,7);
 }
 function sceneFor(m){return ({'rising-bars':'chart',coin:'chart',shield:'cyber',padlock:'cyber',building:'skyline',people:'skyline',handshake:'skyline','map-route':'globe',parcel:'globe',cart:'globe'})[m]||'hub'}
-function scene(ctx,m,x,y,R,acc){const t=sceneFor(m);
+function scene(ctx,m,x,y,R,acc){ctx.save();ctx.beginPath();ctx.rect(0,0,W,H);ctx.rect(0,0,LOGO_ZONE.w,LOGO_ZONE.h);ctx.clip('evenodd');try{scene0(ctx,m,x,y,R,acc)}finally{ctx.restore()}}
+const LOGO_ZONE={w:420,h:200}; // logo corner kept empty of graphics
+function scene0(ctx,m,x,y,R,acc){const t=sceneFor(m);
   if(t==='chart')chartScene(ctx,x-R*1.6,y-R*1.1,R*3.2,R*2.1);
   else if(t==='cyber')cyberScene(ctx,x,y,R);
   else if(t==='skyline'){skyline(ctx,x-R*2.2,y+R*1.25,R*4.4,acc);hub(ctx,m,x,y-R*.15,R*.72)}
@@ -869,7 +890,7 @@ function quoteCard(ctx,c,acc,withBadge){
     ctx.font=`700 ${s}px Sora`;const top=py+150;lines.forEach((t,i)=>shadowText(ctx,t,px+46,top+i*(s*1.12)));
     const nm='— '+(c.phrase||$('guest').value.toUpperCase());const ns=fit(ctx,nm,pw-140,30,700,'"IBM Plex Sans"',18);const nw=ctx.measureText(nm).width;
     const ny=top+(lines.length-1)*(s*1.12)+36;bar(ctx,px+40,ny,nw+60,ns+24,AMBER);ctx.fillStyle=INK;ctx.font=`700 ${ns}px "IBM Plex Sans"`;ctx.fillText(nm,px+70,ny+ns+6);
-    if(withBadge)badge(ctx,c.motif,px+pw-20,py+10,60,acc);
+    if(withBadge)badge(ctx,c.motif,px+pw-20,py-56,48,acc);
 }
 function draw(cv,c){
   const ctx=cv.getContext('2d');try{ctx.letterSpacing='0.02em'}catch(_){}const acc=ACC[c.accent]||'#228FCF';ctx.clearRect(0,0,W,H);ctx.textBaseline='alphabetic';ctx.textAlign='left';
@@ -881,10 +902,9 @@ function draw(cv,c){
     logoAndPartner(ctx,c);return}
   if(c.layout==='spot'){
     bg(ctx,acc,940);
-    const gs=fit(ctx,c.keyword,1180,300,700,'Sora',60);ghost(ctx,c.keyword,W-ctx.measureText(c.keyword).width-30,H-24,gs);
-    placeGuest(ctx,955,660,560);
-    badge(ctx,c.motif,600,575,82,acc);
-    const s=fit(ctx,c.keyword,600,132,700,'Sora',60);ctx.font=`700 ${s}px Sora`;shadowText(ctx,c.keyword,48,300);
+        placeGuest(ctx,955,660,560);
+    badge(ctx,c.motif,520,520,70,acc);
+    const s=fit(ctx,c.keyword,580,132,700,'Sora',60);ctx.font=`700 ${s}px Sora`;shadowText(ctx,c.keyword,48,300);
     const ps=fit(ctx,c.phrase,520,56,700,'"IBM Plex Sans"',30);const pw=ctx.measureText(c.phrase).width;
     ctx.save();ctx.translate(44,326);ctx.rotate(-.035);bar(ctx,0,0,pw+70,ps+30,AMBER);ctx.fillStyle=INK;ctx.font=`700 ${ps}px "IBM Plex Sans"`;ctx.fillText(c.phrase,36,ps+12);ctx.restore();
     nameTag(ctx,48,660);
@@ -892,8 +912,8 @@ function draw(cv,c){
   if(c.layout==='stack'){
     bg(ctx,acc,1000,'dark');
     placeGuest(ctx,1010,790,620,'rgba(34,143,207,.65)');
-    ctx.font='700 112px Sora';const L=[...wrap(ctx,c.keyword,600).map(t=>[t,'#fff']),...wrap(ctx,c.phrase,600).map(t=>[t,SKY])].slice(0,4);
-    const sz=L.map(([t])=>fit(ctx,t,600,L.length>3?92:112,700,'Sora',44));const tot=sz.reduce((a,b)=>a+b*1.04,0);let y=Math.max(150,375-tot/2);let lastW=0,lastS=0;
+    ctx.font='700 112px Sora';const L=[...wrap(ctx,c.keyword,560).map(t=>[t,'#fff']),...wrap(ctx,c.phrase,560).map(t=>[t,SKY])].slice(0,4);
+    const sz=L.map(([t])=>fit(ctx,t,560,L.length>3?92:112,700,'Sora',44));const tot=sz.reduce((a,b)=>a+b*1.04,0);let y=Math.max(150,375-tot/2);let lastW=0,lastS=0;
     L.forEach(([t,col],i)=>{y+=sz[i];ctx.font=`700 ${sz[i]}px Sora`;shadowText(ctx,t,48,y,col);lastW=ctx.measureText(t).width;lastS=sz[i];y+=sz[i]*.04});
     arrow(ctx,Math.min(48+lastW+34,640),y-lastS*.55,775,H-130,AMBER);
     nameTag(ctx,48,662);
@@ -905,24 +925,24 @@ function draw(cv,c){
   }
   const r=c.motif;
   if(c.layout==='box'||c.layout==='brush'){
-    bg(ctx,acc,960);scene(ctx,r,c.layout==='box'?370:400,265,118,acc);legibility(ctx,'left');
+    bg(ctx,acc,960);scene(ctx,r,c.layout==='box'?380:410,300,112,acc);legibility(ctx,'left');
     placeGuest(ctx,985,705,610,'rgba(34,143,207,.55)',false);
-    headline(ctx,c.keyword,c.phrase,c.layout,52,668,700);
+    headline(ctx,c.keyword,c.phrase,c.layout,52,668,600);
   }
   if(c.layout==='scene'){
-    bg(ctx,acc,980,'dark');scene(ctx,r,430,300,155,acc);legibility(ctx,'left');
+    bg(ctx,acc,980,'dark');scene(ctx,r,440,320,145,acc);legibility(ctx,'left');
     placeGuest(ctx,990,700,600,'rgba(34,143,207,.6)',false);
-    headline(ctx,c.keyword,c.phrase,'plain',52,668,700);
+    headline(ctx,c.keyword,c.phrase,'plain',52,668,600);
   }
   if(c.layout==='left'){
     bg(ctx,acc,320);scene(ctx,r,900,250,105,acc);legibility(ctx,'right');
     placeGuest(ctx,300,600,540,'rgba(34,143,207,.55)',false);
-    headline(ctx,c.keyword,c.phrase,'box',600,668,640);
+    headline(ctx,c.keyword,c.phrase,'box',600,668,600);
   }
   if(c.layout==='ribbon'){
-    bg(ctx,acc,960);scene(ctx,r,370,250,105,acc);legibility(ctx,'left');
+    bg(ctx,acc,960);scene(ctx,r,390,290,100,acc);legibility(ctx,'left');
     placeGuest(ctx,985,705,610,'rgba(34,143,207,.55)',false);
-    ribbon(ctx,c.keyword,c.phrase,70,545,640);
+    ribbon(ctx,c.keyword,c.phrase,70,545,580);
   }
   logoAndPartner(ctx,c);
 }

@@ -1,8 +1,8 @@
 // POST /api/render  { id, prompt, photo?: dataURL, refs?: dataURL[], design?: dataURL }  -> 202
 // Background AI render of a thumbnail background plate, in three passes:
-//   1. Director  — ChatGPT (OpenAI vision) looks at the current design + guest photo, lists what is wrong,
-//                  brainstorms how it could look much better and writes art direction (Claude if OpenAI is unavailable).
-//   2. Render    — the image model (OpenAI GPT Image, Gemini fallback) renders with that direction.
+//   1. Director  — Claude looks at the current design + guest photo, lists what is wrong,
+//                  brainstorms how it could look much better and writes art direction. ChatGPT only paints.
+//   2. Render    — ChatGPT's image model (GPT Image) renders with that direction. Gemini is off.
 //   3. Review    — Claude inspects the raw image (stray text, face/likeness, clutter in the headline area,
 //                  logo corner, artefacts). If it fails, one corrected re-render; the better of the two is kept.
 // Progress is written to the "renders" store as { status: "pending", stage }; poll GET /api/render-result?id=...
@@ -35,25 +35,37 @@ export default async (req: Request) => {
   const refs = [...others, ...((Array.isArray(body.refs) ? body.refs : []).slice(0, 4).map(asImg).filter(Boolean) as Img[])].slice(0, 6)
   const notes: string[] = []
 
-  // ---------- 1) Director: ChatGPT brainstorms what is wrong and how to make it great ----------
+  // ---------- Guest portrait: ChatGPT cleans up the headshot on a green screen (the app keys the green out) ----------
+  if (body.mode === "portrait") {
+    if (!m) { await store.set(id, JSON.stringify({ status: "error", error: "No guest photo" })); return }
+    await stage("ChatGPT is preparing a clean studio portrait…")
+    const p = `Studio portrait of the person in the attached photo, for a YouTube thumbnail cut-out.
+Keep it unmistakably the SAME person: same face, features, skin tone, hair, glasses and age. Keep the SAME clothes exactly (same garment, colour and pattern) — never change the outfit.
+Expression: a warm, natural, friendly smile. Head and shoulders to mid-chest, facing the camera or slightly turned, centred, with space above the head.
+Clean, even, flattering studio lighting; sharp, high-resolution detail; no glow, halo or rim light.
+Background: one flat, uniform pure chroma-key green (#00B140) everywhere behind the person, no shadows or gradients on it, nothing else in the frame. No text, no logos, no frame or circle.`
+    const r = await renderOnce(p, m, [], "1024x1536")
+    await store.set(id, JSON.stringify(r.image ? { status: "done", image: r.image, model: r.model } : { status: "error", error: r.error || "Portrait failed" }))
+    return
+  }
+
+  // ---------- 1) Director: Claude brainstorms what is wrong and how to make it great ----------
   let direction = String(body.direction || "").slice(0, 1500)
   let director: any = null
   if (!direction && (design || m)) {
-    await stage("ChatGPT is reviewing the design and planning improvements…")
+    await stage("Claude is reviewing the design and planning the render…")
     const ask = `You are the senior art director for the CanadianSME Small Business Podcast YouTube thumbnails.
 ${design ? "Image 1 is the current thumbnail design." : ""}${m ? ` Image ${design ? 2 : 1} is the ${others.length ? "main " : ""}guest's headshot.` : ""}${others.length ? ` The episode has ${others.length + 1} guests in total; all of them must appear in the plate.` : ""}
 Episode: ${String(body.title || "").slice(0, 300)}
 The image model will now paint ONLY the background plate (scene + guest). Our app draws the headline, logo and name afterwards in the brand fonts, so the plate must contain no text.
 ${BRAND_RULES}
-HARD ZONES (the plate fails if broken): the top-left logo corner (left 30% x top 25%) must be plain, dark and empty; the headline area (lower part of the side opposite the guest, about 55% wide x 45% tall) must be calm and dark with no objects; the guest's face must stay clear of the headline side.
+HARD ZONES (the plate fails if broken): the top-left logo corner (left 30% x top 25%) must be plain, dark and empty — the logo sits there with NO plate behind it; the headline area (lower part of the side opposite the guest, about 55% wide x 45% tall) must be calm and dark with no objects; the guest's face must stay clear of the headline side.
 1. List the concrete issues you see (composition, guest cut-out, lighting, clutter, how the text sits on the background, contrast, cheap or generic look).
 2. Brainstorm 3 ideas that would make it look outstanding and clearly about this episode.
 3. Write the final art direction for the image model (max 120 words): scene, objects, lighting, guest placement and treatment, and keep the headline area calm and dark so the text sits on it cleanly.
 Return ONLY JSON: {"issues":["..."],"ideas":["..."],"direction":"..."}`
-    director = await openaiDirector(ask, [design, m ? String(body.photo) : ""].filter(Boolean))
-    if (!director) {
-      try { const r = await askClaude({ prompt: ask, images: [design, m ? String(body.photo) : ""].filter(Boolean), maxTokens: 1500 }); director = r.json && { ...r.json, by: "Claude (" + r.model + ")" } } catch {}
-    }
+    // Claude leads: it reviews and writes the art direction; ChatGPT is used only to paint the image
+    try { const r = await askClaude({ prompt: ask, images: [design, m ? String(body.photo) : ""].filter(Boolean), maxTokens: 1500 }); director = r.json && { ...r.json, by: "Claude (" + r.model + ")" } } catch {}
     if (director?.direction) direction = String(director.direction).slice(0, 1500)
   }
   const prompt1 = basePrompt + (direction ? `\nArt director's plan (follow it, the hard rules above still win): ${direction}` : "")
@@ -65,33 +77,13 @@ Return ONLY JSON: {"issues":["..."],"ideas":["..."],"direction":"..."}`
 
   await store.set(id, JSON.stringify({
     status: "done", image: best.image, model: best.model, direction,
-    director: director ? { by: director.by || "ChatGPT", issues: (director.issues || []).slice(0, 6), ideas: (director.ideas || []).slice(0, 4), direction } : null,
+    director: director ? { by: director.by || "Claude", issues: (director.issues || []).slice(0, 6), ideas: (director.ideas || []).slice(0, 4), direction } : null,
     note: notes.concat(best.note ? [best.note] : []).join(" | "),
   }))
 }
 
-// ChatGPT (OpenAI vision) as art director. Returns parsed JSON or null.
-async function openaiDirector(prompt: string, images: string[]): Promise<any> {
-  if (!process.env.OPENAI_API_KEY) return null
-  const base = "https://api.openai.com/v1" // own key, direct — never the Netlify AI Gateway
-  const models = [Netlify.env.get("OPENAI_DIRECTOR_MODEL"), "gpt-5.5", "gpt-5.1", "gpt-5", "gpt-4.1", "gpt-4o"].filter(Boolean) as string[]
-  const content: any[] = [{ type: "text", text: prompt }, ...images.filter(Boolean).map(u => ({ type: "image_url", image_url: { url: u } }))]
-  for (const mdl of models) {
-    try {
-      const r = await fetch(base + "/chat/completions", { method: "POST", headers: { Authorization: `Bearer ${process.env.OPENAI_API_KEY}`, "content-type": "application/json" },
-        body: JSON.stringify({ model: mdl, messages: [{ role: "user", content }], response_format: { type: "json_object" }, max_completion_tokens: 2000 }) })
-      const j: any = await r.json().catch(() => ({}))
-      if (!r.ok) { const msg = j?.error?.message || ""; if (r.status === 404 || /model|not found|does not exist|unsupported|not supported/i.test(msg)) continue; return null }
-      const text = j?.choices?.[0]?.message?.content || ""
-      const s = text.indexOf("{"), e = text.lastIndexOf("}")
-      if (s >= 0 && e > s) { const out = JSON.parse(text.slice(s, e + 1)); out.by = "ChatGPT (" + mdl + ")"; return out }
-      return null
-    } catch { continue }
-  }
-  return null
-}
-
-async function renderOnce(prompt: string, m: Img | null, refs: Img[]): Promise<{ image?: string; model?: string; error?: string; note?: string }> {
+// ChatGPT image model paints the plate (or the guest portrait). Returns a data URL or an error.
+async function renderOnce(prompt: string, m: Img | null, refs: Img[], size = "1536x1024"): Promise<{ image?: string; model?: string; error?: string; note?: string }> {
   const errors: string[] = []
   // 1) OpenAI GPT Image
   let lastOpenAI = ""
@@ -105,12 +97,12 @@ async function renderOnce(prompt: string, m: Img | null, refs: Img[]): Promise<{
         let r: Response
         if (m) {
           const fd = new FormData()
-          fd.append("model", mdl); fd.append("prompt", prompt); fd.append("size", "1536x1024"); fd.append("quality", quality)
+          fd.append("model", mdl); fd.append("prompt", prompt); fd.append("size", size); fd.append("quality", quality)
           fd.append("image[]", new Blob([Buffer.from(m[2], "base64")], { type: m[1] }), "guest." + m[1].split("/")[1])
           refs.forEach((x, k) => fd.append("image[]", new Blob([Buffer.from(x[2], "base64")], { type: x[1] }), `reference-${k + 1}.` + x[1].split("/")[1]))
           r = await fetch(base + "/images/edits", { method: "POST", headers: auth, body: fd })
         } else {
-          r = await fetch(base + "/images/generations", { method: "POST", headers: { ...auth, "content-type": "application/json" }, body: JSON.stringify({ model: mdl, prompt, size: "1536x1024", quality }) })
+          r = await fetch(base + "/images/generations", { method: "POST", headers: { ...auth, "content-type": "application/json" }, body: JSON.stringify({ model: mdl, prompt, size, quality }) })
         }
         const j: any = await r.json().catch(() => ({}))
         const b64 = j?.data?.[0]?.b64_json
