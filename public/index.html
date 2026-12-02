@@ -319,8 +319,8 @@ function guestNames(){return [$('guest').value.trim(),...extras.map(g=>g.name.tr
 // ChatGPT studio portrait: same person and clothes, warm smile, clean light, on a green screen -> keyed out here
 function keyGreen(img){const c=document.createElement('canvas');c.width=img.width;c.height=img.height;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(img,0,0);
   const d=x.getImageData(0,0,c.width,c.height),p=d.data;let x0=c.width,y0=c.height,x1=0,y1=0;
-  for(let i=0;i<p.length;i+=4){const r=p[i],g=p[i+1],b=p[i+2],m=Math.max(r,b),dom=g-m;const a=Math.max(0,Math.min(1,1-(dom-25)/70));p[i+3]=Math.round(a*255);if(g>m+10)p[i+1]=m+10;
-    if(a>.16){const k=i/4,px=k%c.width,py=(k/c.width)|0;if(px<x0)x0=px;if(px>x1)x1=px;if(py<y0)y0=py;if(py>y1)y1=py}}
+  for(let i=0;i<p.length;i+=4){const r=p[i],g=p[i+1],b=p[i+2],m=Math.max(r,b),dom=g-m;const a=Math.max(0,Math.min(1,1-(dom-25)/70));p[i+3]=Math.round(Math.min(a,p[i+3]/255)*255);if(g>m+10)p[i+1]=m+10;
+    if(p[i+3]>40){const k=i/4,px=k%c.width,py=(k/c.width)|0;if(px<x0)x0=px;if(px>x1)x1=px;if(py<y0)y0=py;if(py>y1)y1=py}}
   x.putImageData(d,0,0);if(x1<=x0||y1<=y0)return null;const fg=(x1-x0)*(y1-y0)/(c.width*c.height);if(fg<.05)return null;
   return {canvas:c,box:{x:x0/c.width,y:y0/c.height,w:(x1-x0+1)/c.width,h:(y1-y0+1)/c.height}}}
 async function studioPortrait(img){if(!window.__HOSTED||!$('portrait').checked||$('cut').checked)return null;
