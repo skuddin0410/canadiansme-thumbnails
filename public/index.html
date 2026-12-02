@@ -305,7 +305,7 @@ function renderExtras(){try{epView()}catch(_){}$('extras').innerHTML=extras.map(
   <div class="row2"><button type="button" class="btn" data-x="find">Find photo</button><button type="button" class="btn" data-x="up">Upload</button><button type="button" class="btn" data-x="del">Remove</button></div></div></div>`).join('');
   $('addguest').hidden=extras.length>=3}
 async function setExtraPhoto(k,img,url,src){const g=extras[k];if(!g)return;g.photo=img;g.url=url;g.src=src;const p=await prepPhoto(img,g.name);g.box=p.box;g.cut=p.cut;renderExtras();redraw();saveRun();
-  studioPortrait(img,g.box).then(q=>{if(!q||g.photo!==img)return;g.photo=q.photo;g.url=q.photo.src;g.cut=q.cut;g.box=boxFromCut(q.cut.box);renderExtras();redraw();saveRun()})}
+  studioPortrait(img,g.box).then(q=>{if(!q||g.photo!==img)return;g.photo=q.photo;g.url=q.cut.canvas.toDataURL('image/png');g.cut=q.cut;g.box=boxFromCut(q.cut.box);renderExtras();redraw();saveRun()})}
 async function findExtraPhoto(k){const g=extras[k];if(!g||!g.name.trim())return false;g.busy=true;renderExtras();
   for(const src of ['drive','fillout']){try{const q=new URLSearchParams({name:g.name.trim(),company:g.company||'',title:$('title').value,desc:$('desc').value.slice(0,1200),source:src});
     const pr=await fetch('/api/guest-photo?'+q);const pj=await pr.json();if(pr.ok&&pj.dataUrl){const img=await imgFrom(pj.dataUrl);g.busy=false;await setExtraPhoto(k,img,pj.dataUrl,(src==='drive'?'Google Drive':'Fillout')+' · '+(pj.matchedName||''));status(`Guest ${k+2}: photo found in ${src==='drive'?'Google Drive':'Fillout'}.`);return true}}catch(e){}}
@@ -333,8 +333,11 @@ async function studioPortrait(img,box){if(!window.__HOSTED||!$('portrait').check
     if(r.status===401){showLogin();return null}if(r.status!==202&&!r.ok)return null;
     await new Promise(z=>setTimeout(z,15000));
     for(let t=0;t<50;t++){await new Promise(z=>setTimeout(z,5000));const q=await (await fetch('/api/render-result?id='+id)).json().catch(()=>({}));
-      if(q.status==='done'&&q.image){const im=await imgFrom(q.image);const ct=keyGreen(im);return ct?{photo:im,cut:ct}:null}if(q.status==='error')return null}
+      if(q.status==='done'&&q.image){const im=await imgFrom(q.image);const ct=keyGreen(im);if(!ct)return null;
+        // keep the photo on flat green (not transparent) so Recents can save it as JPEG and key it again on reopen
+        const gc=document.createElement('canvas');gc.width=im.width;gc.height=im.height;const gx=gc.getContext('2d');gx.fillStyle='#00B140';gx.fillRect(0,0,gc.width,gc.height);gx.drawImage(im,0,0);return {photo:await imgFrom(gc.toDataURL('image/jpeg',.92)),cut:ct}}if(q.status==='error')return null}
   }catch(e){}return null}
+function isGreen(img){try{const c=document.createElement('canvas');c.width=8;c.height=8;const x=c.getContext('2d');x.drawImage(img,0,0,8,8);const d=x.getImageData(0,0,1,1).data;return d[1]>d[0]+60&&d[1]>d[2]+60}catch(e){return false}}
 function boxFromCut(b){return {x:Math.max(0,b.x-b.w*.04),y:Math.max(0,b.y-.03),w:Math.min(1,b.w*1.08),h:1-Math.max(0,b.y-.03)}}
 async function setPhoto(file,auto){if(!auto){photoManual=true;photoSource='upload';markSrc();$('gpick').hidden=true;srcInfo(null)}
   const {img,url}=await loadImg(file);photo=img;photoBox=null;cut=null;let faceBox=null;
@@ -358,7 +361,7 @@ async function setPhoto(file,auto){if(!auto){photoManual=true;photoSource='uploa
   }catch(e){status('Photo ready (auto-crop unavailable — using the whole image).')}
   redraw();
   const orig=photo;if(window.__HOSTED&&$('portrait').checked&&!$('cut').checked){
-    studioPortrait(orig,photoBox).then(p=>{if(!p||photo!==orig)return;photo=p.photo;cut=p.cut;photoBox=boxFromCut(p.cut.box);$('prev').src=p.photo.src;redraw();saveRun();const n=document.createElement('div');n.className='muted';n.textContent='✓ Studio portrait by ChatGPT — same face and clothes, background removed.';$('srcinfo').appendChild(n)})}
+    studioPortrait(orig,photoBox).then(p=>{if(!p||photo!==orig)return;photo=p.photo;cut=p.cut;photoBox=boxFromCut(p.cut.box);$('prev').src=p.cut.canvas.toDataURL('image/png');redraw();saveRun();const n=document.createElement('div');n.className='muted';n.textContent='✓ Studio portrait by ChatGPT — same face and clothes, background removed.';$('srcinfo').appendChild(n)})}
 }
 $('drop').onclick=()=>$('file').click();
 $('drop').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('file').click()}};
@@ -689,8 +692,8 @@ const imgFrom=src=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);
 $('recents').addEventListener('click',async e=>{const b=e.target.closest('.rec');if(!b)return;status('Opening from Recents…');
   try{const r=await fetch('/api/recents?id='+encodeURIComponent(b.dataset.id));if(!r.ok)throw 0;const st=(await r.json()).state;await fontsReady;
     runId=b.dataset.id;$('yt').value=st.yt||'';filledFor=st.yt||'';$('title').value=st.title||'';$('desc').value=st.desc||'';$('guest').value=st.guest||'';$('co').value=st.co||'';$('sponsor').checked=!!st.sponsor;$('partner').value=st.partner||'';$('cut').checked=!!st.cutChecked;epView();
-    if(st.photo){photo=await imgFrom(st.photo);photoBox=st.photoBox||null;cut=st.cut?cutout(photo):null;$('prev').src=st.photo;$('prev').hidden=false;$('dropTxt').hidden=true;photoManual=true}
-    extras=[];for(const x of (st.extras||[])){const g={name:x.name,company:x.company,src:x.src};if(x.photo){g.photo=await imgFrom(x.photo);g.url=x.photo;g.box=x.box;g.cut=x.cut?cutout(g.photo):null}extras.push(g)}renderExtras();
+    if(st.photo){photo=await imgFrom(st.photo);photoBox=st.photoBox||null;cut=st.cut?(isGreen(photo)?keyGreen(photo):cutout(photo)):null;$('prev').src=st.photo;$('prev').hidden=false;$('dropTxt').hidden=true;photoManual=true}
+    extras=[];for(const x of (st.extras||[])){const g={name:x.name,company:x.company,src:x.src};if(x.photo){g.photo=await imgFrom(x.photo);g.url=x.photo;g.box=x.box;g.cut=x.cut?(isGreen(g.photo)?keyGreen(g.photo):cutout(g.photo)):null}extras.push(g)}renderExtras();
     st.src?srcInfo(st.src):srcInfo(null);photoSource=st.src&&['drive','fillout'].includes(st.src.source)?st.src.source:'upload';markSrc();$('gpick').hidden=true;
     concepts=await Promise.all((st.concepts||[]).map(async c=>({...c,busy:false,stage:'',ai:c.aiSrc?await imgFrom(c.aiSrc):null})));picked=st.picked??-1;stepsReset();render();showRecents(recentList);
     status(`Opened ${st.guest||'episode'} from Recents.`);window.scrollTo({top:0,behavior:'smooth'})}
