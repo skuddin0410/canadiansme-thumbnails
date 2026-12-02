@@ -176,7 +176,7 @@ details[open] summary{margin-bottom:8px}
       <div style="display:grid;gap:8px"><label>Episode title<input id="title"></label>
       <label>Guest name<input id="guest"></label><label>Company / partner<input id="co"></label></div></details>
     <details id="det"><summary>Description from YouTube</summary><label>Description<textarea id="desc"></textarea></label></details>
-    <label class="check"><input type="checkbox" id="sponsor"> Sponsored episode (show partner beside logo)</label><input id="partner" placeholder="Partner name (e.g. UPS)" aria-label="Partner name" style="margin-top:6px;width:100%">
+    <label class="check"><input type="checkbox" id="sponsor"> Sponsored episode (show partner beside logo)</label><input id="partner" placeholder="Partner name — shown only when Sponsored is ticked" aria-label="Partner name" style="margin-top:6px;width:100%">
   </section>
   <section class="card"><h2>Guest headshot</h2>
     <div class="seg" id="psrc" role="tablist" aria-label="Where to take the headshot from"><button type="button" data-src="upload" class="on">Upload</button><button type="button" data-src="drive">Google Drive</button><button type="button" data-src="fillout">Fillout (optional)</button></div>
@@ -367,7 +367,7 @@ $('file').onchange=e=>e.target.files[0]&&setPhoto(e.target.files[0]);
 $('drop').ondragover=e=>{e.preventDefault();$('drop').classList.add('on')};
 $('drop').ondragleave=()=>$('drop').classList.remove('on');
 $('drop').ondrop=e=>{e.preventDefault();$('drop').classList.remove('on');const f=e.dataTransfer.files[0];f&&setPhoto(f)};
-$('sponsor').onchange=()=>redraw();$('partner').addEventListener('input',()=>{if($('partner').value.trim())$('sponsor').checked=true;redraw()});['guest','co','title'].forEach(k=>$(k).addEventListener('input',()=>redraw()));
+$('sponsor').onchange=()=>redraw();$('partner').addEventListener('input',()=>redraw());['guest','co','title'].forEach(k=>$(k).addEventListener('input',()=>redraw()));
 $('big').onclick=()=>$('big').classList.remove('on');document.addEventListener('keydown',e=>{if(e.key==='Escape')$('big').classList.remove('on')});
 try{const v=localStorage.getItem('tt_view');if(v!==null)$('proofs').className='proofs'+(v?' '+v:'')}catch(_){}
 function status(t){$('status').textContent=t}
@@ -403,7 +403,7 @@ scene = brainstorm several ideas from THIS episode's actual subject first, then 
 why = one short sentence on why this hook and visual fit this episode.
 sponsor = ONLY the brand name (e.g. "UPS", no labels) of the company that sponsors or partners on this episode if the title/description names one (e.g. "Shipping Partner: UPS", "presented by", "in partnership with"); otherwise "". Never the guest's own company.
 Return ONLY JSON: {"title":"","guest":"","company":"","sponsor":"","concepts":[{"layout":"box","keyword":"","phrase":"","quote":"","motif":"","accent":"","scene":"","why":""},...]}`;
-  try{const r=await sample.json(prompt,{web:true});if(r&&Array.isArray(r.concepts)&&r.concepts.length){if(r.title&&!$('title').value.trim())$('title').value=r.title;const spn=String(r.sponsor||'').replace(/^.*:\s*/,'').replace(/\b(shipping|exclusive|official)?\s*partner\b/ig,'').trim();if(spn&&!$('partner').value.trim()){$('partner').value=spn;$('sponsor').checked=true}if(r.guest&&!$('guest').value.trim())$('guest').value=r.guest;if(r.company&&!$('co').value.trim())$('co').value=r.company;const txt=($('title').value+' '+$('desc').value).toLowerCase();const lit={'rising-bars':/growth|revenue|sales|profit|scale|investor|funding/,'coin':/money|finance|funding|cash|price|pricing|profit/,'shield':/cyber|security|fraud|privacy|protect/,'padlock':/cyber|security|fraud|privacy|password/};const used=new Set();r.concepts.forEach(c=>{if(lit[c.motif]&&!lit[c.motif].test(txt))c.motif='';if(c.motif)used.add(c.motif)});const pool=MOTIFS.filter(m=>!lit[m]&&!hist.slice(-6).includes(m));r.concepts.forEach(c=>{if(!c.motif){c.motif=pool.find(m=>!used.has(m))||'people';used.add(c.motif)}});return r.concepts.slice(0,8)}}catch(e){if(e&&e.code==='rate_limited')status('Claude is busy — using offline concepts.')}
+  try{const r=await sample.json(prompt,{web:true});if(r&&Array.isArray(r.concepts)&&r.concepts.length){if(r.title&&!$('title').value.trim())$('title').value=r.title;const spn=String(r.sponsor||'').replace(/^.*:\s*/,'').replace(/\b(shipping|exclusive|official)?\s*partner\b/ig,'').trim();if(spn&&!$('partner').value.trim()){$('partner').value=spn}if(r.guest&&!$('guest').value.trim())$('guest').value=r.guest;if(r.company&&!$('co').value.trim())$('co').value=r.company;const txt=($('title').value+' '+$('desc').value).toLowerCase();const lit={'rising-bars':/growth|revenue|sales|profit|scale|investor|funding/,'coin':/money|finance|funding|cash|price|pricing|profit/,'shield':/cyber|security|fraud|privacy|protect/,'padlock':/cyber|security|fraud|privacy|password/};const used=new Set();r.concepts.forEach(c=>{if(lit[c.motif]&&!lit[c.motif].test(txt))c.motif='';if(c.motif)used.add(c.motif)});const pool=MOTIFS.filter(m=>!lit[m]&&!hist.slice(-6).includes(m));r.concepts.forEach(c=>{if(!c.motif){c.motif=pool.find(m=>!used.has(m))||'people';used.add(c.motif)}});return r.concepts.slice(0,8)}}catch(e){if(e&&e.code==='rate_limited')status('Claude is busy — using offline concepts.')}
   return fallback();
 }
 const STEPS=['video','guest','photo','hooks','design'];
